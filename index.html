@@ -268,7 +268,7 @@ body{font-size:11px}.top,.bar .btn,.bar select,.bar label,#toast,.key,.ic,.nopri
             const x = shift(w, r.p[pid].length, i), h = x[1] - x[0]; t.teamH += h; t.teamN += Math.max(0, overlap(x, NIGHT)); if (off) t.teamWe += h;
           } else if (isPen(r, pid, i)) t.pen++;
           else {
-            const h = hrs(w); t.px[pid] = (t.px[pid] || 0) + 1; t.h += h;
+            const h = hrs(w); t.px[pid] = (t.px[pid] || 0) + 1; t.h += post.svc ? h : Math.max(0, h - inside(S, r, n, id, w));
             if (post.svc) { t.k['h' + h] = (t.k['h' + h] || 0) + 1; t.cnt++; t.sv += h; if (off) { t.we++; if (big(S, n)) t.big++; } else if (w[1] > 24) t.ngt++; }
           }
         });
@@ -349,11 +349,12 @@ body{font-size:11px}.top,.bar .btn,.bar select,.bar label,#toast,.key,.ic,.nopri
     const svcN = slots.filter(s => s.svc).length, ppl = crew.filter(p => posts.some(x => x.svc && does(p, x))).length;
     const W = Math.min(21, Math.max(gap + 2, Math.floor(0.7 * ppl * dns.length / Math.max(1, svcN))));
     const cost = i => {
-      const b = bal[i], A = D[i]; let c = 4 * b.we * b.we + 6 * b.big * b.big + 0.8 * (b.h / 8) * (b.h / 8);
+      const b = bal[i], A = D[i]; let c = 4 * b.we * b.we + 6 * b.big * b.big + 0.8 * (b.h / 8) * (b.h / 8), ov = 0;
       for (let q = 0; q < KS.length; q++) { const v = b[KS[q]]; c += (KS[q][0] === 'p' ? 1.5 : 1) * v * v; }
       for (let d = 0; d < L; d++) {
         const l = A[d]; if (!l.length) continue;
         if (AVL[i]) c += AVL[i][d] * l.length;
+        if (l.length > 1) for (const s of l) if (!s.svc) { const o = Math.max(0, ...l.map(t => t.svc ? overlap(s.w, t.w) : 0)); if (o > 0) ov += Math.min(s.h, o); }
         if (!every[i] && !l.some(t => t.svc)) c += 5;
         for (let x = 0; x < l.length; x++) {
           const s = l[x];
@@ -365,7 +366,7 @@ body{font-size:11px}.top,.bar .btn,.bar select,.bar label,#toast,.key,.ic,.nopri
           } else if (d + 1 < L && A[d + 1].some(t => t.post === s.post)) c += 2;
         }
       }
-      return c;
+      if (ov) c += 0.8 * (((b.h - ov) / 8) ** 2 - (b.h / 8) ** 2); return c;
     };
     const R = rng(7), pick = a => a[Math.floor(R() * a.length)];
     const assign = (s, a) => { if (s.a >= 0) put(s.a, s, -1); s.a = a; if (a >= 0) put(a, s, 1); };
@@ -447,11 +448,12 @@ body{font-size:11px}.top,.bar .btn,.bar select,.bar label,#toast,.key,.ic,.nopri
     return r;
   }
   const canNight = S => ['gate', 'soc', 'cmd'].every(id => S.set.posts.some(p => p.id === id && !p.gone));
+  function inside(S, r, n, id, w) { return Math.max(0, ...S.set.posts.map(x => { const v = x.svc && x.src === 'pool' && (r.p[x.id] || []).includes(id) && winOf(S, x, n, r); return v ? overlap(v, w) : 0; })); }
   function setNight(S, mode) {
     if (!canNight(S)) return S; const P = id => S.set.posts.find(p => p.id === id), g = P('gate'), soc = P('soc'), cmd = P('cmd'), unit = mode === 'unit';
     let nt = P('night'); if (!nt) { nt = { id: 'night', name: 'Πύλη βράδυ', tag: 'Βράδυ', on: false, src: 'pool', step: 2, svc: true, follow: '', ref: 'gate', work: { from: '15:00', to: 'next', n: 1 }, off: null }; S.set.posts.splice(S.set.posts.indexOf(g) + 1, 0, nt); S.people.forEach(p => { if (p.posts.includes('gate') && !p.posts.includes('night')) p.posts.push('night'); }); }
     const d = (POSTS().find(p => p.id === 'soc') || {}).work || { from: '15:00', to: '07:00', n: 1 };
-    nt.on = unit; nt.gone = false; S.set.night = unit ? 'unit' : 'soc'; soc.work = unit ? { from: '15:00', to: cmd.work ? cmd.work.to : '18:00', n: 1 } : JSON.parse(JSON.stringify(d)); soc.cover = unit ? 'night' : ''; cmd.follow = unit ? 'night' : '';
+    nt.on = unit; nt.gone = false; S.set.night = unit ? 'unit' : 'soc'; soc.work = unit ? null : JSON.parse(JSON.stringify(d)); delete soc.cover; cmd.follow = unit ? 'night' : '';
     return S;
   }
 
