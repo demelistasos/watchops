@@ -160,7 +160,7 @@ body{font-size:11px}.top,.bar .btn,.bar select,.bar label,#toast,.key,.ic,.nopri
 .cl .acts{flex-wrap:wrap;justify-content:flex-start}.cl .btn.sm{text-align:left;white-space:normal}
 .tag{border-radius:3px;padding:0 6px;font-size:13px;font-weight:600}
 .why{margin-top:6px}.why summary,.hist summary{cursor:pointer;font-weight:600}.why ul{margin:8px 0;padding-left:20px;display:grid;gap:6px}
-.sum{margin:6px 0;padding-left:20px;display:grid;gap:3px}
+ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
 #adm{background:var(--band2);color:var(--bandtxt);border:1px solid var(--bandline);border-radius:4px;padding:3px 6px;margin-left:auto;font-size:14px}
 @media print{.avg td button{height:auto;line-height:1.6}.avg td:first-child{position:static}.cl .acts,#adm{display:none}.hist:not([open]){display:none}}
 
@@ -1185,7 +1185,7 @@ if (typeof module !== 'undefined') module.exports = XL;
     const L = ['Υπηρεσίες ανά άτομο: ' + rg(cnt) + '.', 'Σε ΣΚ και αργίες: ' + rg(r => r.we) + '.', 'Σε γιορτές και τριήμερα: ' + rg(r => r.big) + '.', 'Ώρες: όλοι μέσα σε ±' + nf(mx) + ' από τον μέσο όρο των ' + nf(avg) + '.'];
     if (d3) L.push('Δηλώσεις «' + E.LV[3] + '»: τηρήθηκαν ' + (d3 - C.filter(c => c.v === 3).length) + ' από ' + d3 + '.'); if (d2) L.push('Δηλώσεις «' + E.LV[2] + '»: τηρήθηκαν ' + (d2 - C.filter(c => c.v === 2).length) + ' από ' + d2 + '.');
     if (pen) L.push('Υπηρεσίες ποινής: ' + pen + '. Δεν μετράνε στους παραπάνω αριθμούς.'); if (late) L.push('Αλλαγές με αιτιολογία μετά την οριστικοποίηση: ' + late + '. Είναι στο ιστορικό, παρακάτω.');
-    return '<section class="box"><h3>Σύνοψη</h3><ul class="sum">' + L.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="note">' + (withHist && S.people.some(p => p.hist) ? 'Μαζί με όσα έγιναν πριν την έναρξη. ' : '') + 'Μετράνε όσοι κάνουν υπηρεσίες.</p></section>';
+    return '<section class="box"><h3>Σύνοψη</h3><ul class="sumL">' + L.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="note">' + (withHist && S.people.some(p => p.hist) ? 'Μαζί με όσα έγιναν πριν την έναρξη. ' : '') + 'Μετράνε όσοι κάνουν υπηρεσίες.</p></section>';
   }
   function histHtml() {
     const L = S.log.slice(-400).reverse(); if (!L.length) return '';
