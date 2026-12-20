@@ -176,8 +176,16 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
 
 .bar .f.inl{flex-direction:row;align-items:center;gap:6px;margin:0}
 
-.po.desk b{font-weight:400;color:var(--mute)}
-.po.desk .ph{color:var(--mute)}
+
+/* Μέρα στο πρόγραμμα: μία γραμμή ανά κομμάτι, με emoji */
+.ln{display:block;font-size:12px;line-height:1.3;min-width:0;overflow-wrap:anywhere;letter-spacing:-.01em}
+.ln>i{font-style:normal;margin-right:3px}
+.ln small{color:var(--mute);font-size:10px;margin-right:3px;white-space:nowrap}
+.ln b{font-weight:600}.ln b+b::before{content:", ";font-weight:400}
+.ln b i{font-style:normal;font-size:10px;margin-left:1px}
+.ln b.miss{font-weight:400}
+.calkey{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--mute);margin:0 0 8px}
+@media print{.ln{font-size:8.5px;line-height:1.25}.ln small{font-size:7.5px}.calkey{font-size:9px}}
 </style><style id="page"></style></head><body><header class="top"><div class="in mast"><h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 278 40" role="img" aria-label="WatchOps" fill="none" stroke="currentColor" stroke-width="6.400" stroke-linejoin="bevel"><path transform="translate(0 0)" d="M3 2L13 38L24 6L35 38L45 2"/><path transform="translate(47 0)" d="M2 39L17 3H19L34 39M8.500 28H27.500"/><path transform="translate(79 0)" d="M0 4.200H28M14 4.200V39"/><path transform="translate(108 0)" d="M29 8A15.800 15.800 0 1 0 29 32"/><path transform="translate(142 0)" d="M3.500 1V39M27 1V39M3.500 20H27"/><path transform="translate(219 0)" d="M3.500 39V4.200H15A9.700 9.700 0 0 1 15 23.600H3.500"/><path transform="translate(247 0)" d="M26 9.500C23.500 6 19.500 4.200 15 4.200C8.500 4.200 4.500 7.300 4.500 11.800C4.500 22 26.500 16.500 26.500 28C26.500 33 21.500 35.800 15.500 35.800C10 35.800 5.500 33.700 2.500 29.800"/><g stroke="#e8eda0"><circle cx="195" cy="20" r="16"/><path d="M195 10.500V20L201.500 24" stroke-width="4"/></g></svg></h1><nav aria-label="Ενότητες"></nav></div><div class="in" id="now"></div></header><main></main><dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
 <script>const ROSTER = { rotName: 'Ομάδα', posts: [{ id: 'duty', name: 'Υπηρεσία', tag: 'Υπηρεσία', on: true, src: 'pool', step: 2, svc: true, follow: '', work: { from: '08:00', to: 'next', n: 1 }, off: { from: '08:00', to: 'next', n: 1 } }], units: [['Τμήμα 1', [], []], ['Τμήμα 2', [], []]], teams: {} }, WATCHOPS_BLANK = true;</script>
 <script>const E = (() => {
@@ -223,7 +231,9 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   const present = (p, n) => active(p, n) && !absence(p, n);
   const isSoc = p => p.group === 'SoC';
   const deskU = S => S.set.officeUnits || (S.set.officeUnit ? [S.set.officeUnit] : []);
-  const atDesk = (S, p) => !isSoc(p) && deskU(S).includes(p.group);
+  const deskNeed = (S, u) => S.set.deskN ? S.set.deskN[u] | 0 : deskU(S).includes(u) ? S.set.minOffice | 0 : 0;
+  const deskUnits = S => (S.set.units || []).filter(u => deskNeed(S, u) > 0);
+  const atDesk = (S, p) => !isSoc(p) && deskNeed(S, p.group) > 0;
   const does = (p, post) => p.posts.includes(post.id);
   const livePosts = S => S.set.posts.filter(p => p.on && !p.gone);
 
@@ -245,10 +255,10 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   const daily = (S, p) => p.come ? p.come === 'daily' : (S.set.daily || []).includes(p.group);
   const serves = (S, p) => livePosts(S).some(t => t.src === 'pool' && t.svc && does(p, t));
   const WORK = [7, 15];
-  function office(S, days, n) {
-    if (!S.set.minOffice || isOff(S, n)) return null;
-    const out = new Set(), at = d => { const r = days[toIso(d)]; if (r) Object.keys(r.p).forEach(k => { const t = S.set.posts.find(p => p.id === k), w = t && t.src === 'pool' && winOf(S, t, d, r); if (w && (d === n ? overlap(w, WORK) > 1 : t.svc && w[1] > 24)) r.p[k].forEach(id => out.add(id)); }); };
-    at(n); at(n - 1); return S.people.filter(p => atDesk(S, p) && present(p, n) && !out.has(p.id));
+  function office(S, days, n, u) {
+    if (isOff(S, n) || (u ? !deskNeed(S, u) : !deskUnits(S).length)) return null;
+    const out = new Set(), at = d => { const r = days[toIso(d)]; if (r) Object.keys(r.p).forEach(k => { const t = S.set.posts.find(p => p.id === k), w = t && t.src === 'pool' && winOf(S, t, d, r); if (w && (d === n ? t.svc || overlap(w, WORK) > 1 : t.svc && w[1] > 24)) r.p[k].forEach(id => out.add(id)); }); };
+    at(n); at(n - 1); return S.people.filter(p => atDesk(S, p) && (!u || p.group === u) && present(p, n) && !out.has(p.id));
   }
 
   function members(S, n, team) {
@@ -310,9 +320,10 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
     const ix = {}; crew.forEach((p, i) => { ix[p.id] = i; });
     const lo = Math.min(...dns) - 10, L = Math.max(...dns) - lo + 12, inR = new Set(dns), gap = Math.max(1, S.set.gap | 0);
     const bal = crew.map(() => ({ we: 0, big: 0, h: 0 })), D = crew.map(() => Array.from({ length: L }, () => [])), keys = new Set();
-    const need = S.set.minOffice | 0, desk = {}, inU = crew.map(p => atDesk(S, p)), every = crew.map(p => daily(S, p)), full = crew.map(p => serves(S, p)); let deskC = 0;
-    if (need) for (let d = 0; d < L; d++) if (!isOff(S, lo + d)) desk[d] = S.people.filter(p => atDesk(S, p) && present(p, lo + d)).length;
-    const deskPut = (d, v) => { if (!(d in desk)) return; deskC -= 400 * Math.max(0, need - desk[d]); desk[d] -= v; deskC += 400 * Math.max(0, need - desk[d]); };
+    const DU = deskUnits(S), desk = {}, inU = crew.map(p => atDesk(S, p) ? p.group : null), bz = crew.map(() => ({})), every = crew.map(p => daily(S, p)), full = crew.map(p => serves(S, p)); let deskC = 0;
+    DU.forEach(u => { const m = desk[u] = {}; for (let d = 0; d < L; d++) if (!isOff(S, lo + d)) m[d] = S.people.filter(p => !isSoc(p) && p.group === u && present(p, lo + d)).length; });
+    const deskPut = (u, d, v) => { const m = desk[u]; if (!m || !(d in m)) return; const need = deskNeed(S, u); deskC -= 400 * Math.max(0, need - m[d]); m[d] -= v; deskC += 400 * Math.max(0, need - m[d]); };
+    const deskBusy = (i, d, v) => { const a = bz[i][d] || 0, b = bz[i][d] = a + v; if ((a > 0) !== (b > 0)) deskPut(inU[i], d, b > 0 ? 1 : -1); };
     const key = (post, w) => { const k = post.svc ? 'h' + hrs(w) : 'p' + post.id; if (!keys.has(k)) { keys.add(k); bal.forEach(b => { b[k] = b[k] || 0; }); } return k; };
     const avail = (n, f) => { const a = crew.filter(p => f(p) && active(p, n)), b = a.filter(p => !absence(p, n)); return (S.set.leaveDebt || !b.length ? a : b).map(p => ix[p.id]); };
     const charge = (n, post, w) => {
@@ -325,7 +336,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
       const b = bal[i]; b[s.k] += v; b.h += v * s.h; if (s.off) b.we += v; if (s.big) b.big += v;
       const d = s.n - lo; if (d < 0 || d >= L) return;
       const l = D[i][d]; if (v > 0) l.push(s); else l.splice(l.indexOf(s), 1);
-      if (inU[i]) { if (overlap(s.w, WORK) > 1) deskPut(d, v); if (s.long) deskPut(d + 1, v); }
+      if (inU[i]) { if (s.svc || overlap(s.w, WORK) > 1) deskBusy(i, d, v); if (s.long) deskBusy(i, d + 1, v); }
     };
     const mk = (n, post, w, j) => ({ n, post, j, w, k: key(post, w), h: hrs(w) * wt(post), svc: post.svc, off: post.svc && isOff(S, n), big: post.svc && big(S, n), long: post.svc && w[1] > 24, free: !!post.follow, a: -1 });
 
@@ -512,7 +523,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
       });
     });
     new Set([...Object.values(r.p).flat(), ...(r.on || [])]).forEach(id => { const p = P(id), v = p && present(p, n) ? lvl(p, n) : 0; if (v >= 2) add(p.name + ': δήλωσε «' + LV[v] + '».'); });
-    const of = office(S, days, n); if (of && of.length < S.set.minOffice) add('Για το γραφείο ' + (of.length === 1 ? 'είναι ελεύθερος 1 ' : 'είναι ελεύθεροι ' + of.length + ' ') + S.set.officeUnit + ', λιγότεροι από ' + S.set.minOffice + '.');
+    deskUnits(S).forEach(u => { const of = office(S, days, n, u), k = deskNeed(S, u); if (of && of.length < k) add('Για το γραφείο ' + u + ' ' + (of.length === 1 ? 'είναι ελεύθερος 1' : 'είναι ελεύθεροι ' + of.length) + ', λιγότεροι από ' + k + '.'); });
     const on = onDuty(S, n, r), y = days[toIso(n - 1)];
     if (S.set.teams.length) {
       if (on.length < S.set.minOn && livePosts(S).some(p => p.src === 'team')) add('Η ομάδα ' + r.team + ' έχει ' + on.length + (on.length === 1 ? ' άτομο' : ' άτομα') + ', λιγότερα από ' + S.set.minOn + '.');
@@ -531,31 +542,34 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   }
   function plan(S, days) {
     const V = {}; S.people.forEach(p => { V[p.id] = new Set(); }); const K = Object.keys(days); if (!K.length) return V;
-    const N = K.map(toN), a0 = Math.min(...N), last = Math.max(...N), max = S.set.maxOut | 0, need = S.set.minOffice | 0, post = {}, M = {}, off = {};
+    const N = K.map(toN), a0 = Math.min(...N), last = Math.max(...N), max = S.set.maxOut | 0, post = {}, M = {}, off = {};
     S.set.posts.forEach(t => { post[t.id] = t; });
-    K.forEach(k => { const n = toN(k), r = days[k], m = M[n] = {}, at = (id, w) => { if (!id) return; const x = m[id] || (m[id] = { long: false, am: false }); if (w[1] > 24) x.long = true; if (overlap(w, WORK) > 1) x.am = true; };
-      (r.on || []).forEach(id => at(id, [7, 31])); Object.keys(r.p).forEach(t => { const w = post[t] && winOf(S, post[t], n, r); if (w) r.p[t].forEach(id => at(id, w)); }); });
+    K.forEach(k => { const n = toN(k), r = days[k], m = M[n] = {}, at = (id, w, sv) => { if (!id) return; const x = m[id] || (m[id] = { long: false, am: false }); if (w[1] > 24) x.long = true; if (sv) x.am = true; if (overlap(w, WORK) > 1) x.am = true; };
+      (r.on || []).forEach(id => at(id, [7, 31])); Object.keys(r.p).forEach(t => { const w = post[t] && winOf(S, post[t], n, r); if (w) r.p[t].forEach(id => at(id, w, post[t].svc)); }); });
     const isO = d => d in off ? off[d] : (off[d] = isOff(S, d)), has = (p, d) => M[d] && M[d][p.id], ended = (p, d) => { const x = has(p, d - 1); return !!x && x.long && present(p, d - 1); };
-    const U = S.people.filter(p => atDesk(S, p)), seen = {};
-    if (need) for (let d = a0; d <= last; d++) {
-      if (M[d] && !isO(d)) {
-        const free = U.filter(p => present(p, d) && !ended(p, d) && !(has(p, d) && has(p, d).am)), k = need - free.filter(p => daily(S, p)).length;
+    const U = S.people.filter(p => atDesk(S, p)), seen = {}, DU = deskUnits(S);
+    if (DU.length) for (let d = a0; d <= last; d++) {
+      if (M[d] && !isO(d)) DU.forEach(u => {
+        const need = deskNeed(S, u), free = U.filter(p => p.group === u && present(p, d) && !ended(p, d) && !(has(p, d) && has(p, d).am)), k = need - free.filter(p => daily(S, p)).length;
         if (k > 0) free.filter(p => !daily(S, p)).map(p => [p, has(p, d) ? 99 : d - (p.id in seen ? seen[p.id] : d - 3)]).sort((x, y) => y[1] - x[1] || V[x[0].id].size - V[y[0].id].size).slice(0, k).forEach(([p]) => { V[p.id].add(d); });
-      }
+      });
       U.forEach(p => { const x = has(p, d); if (x) seen[p.id] = x.long ? d + 1 : d; else if (V[p.id].has(d) || !present(p, d)) seen[p.id] = d; });
     }
-    const cnt = {}; U.forEach(p => V[p.id].forEach(d => { cnt[d] = (cnt[d] || 0) + 1; }));
+    const cnt = {}, ck = (p, d) => p.group + '|' + d; U.forEach(p => V[p.id].forEach(d => { cnt[ck(p, d)] = (cnt[ck(p, d)] || 0) + 1; }));
     if (max) S.people.forEach(p => {
-      if (daily(S, p)) return; const out = V[p.id], dk = atDesk(S, p); let a = null;
+      if (daily(S, p)) return; const out = V[p.id], dk = atDesk(S, p), need = dk ? deskNeed(S, p.group) : 0; let a = null;
       const fill = (a, b) => { while (b - a > max) { let v = 0, vs = 1e9, d;
-        for (d = Math.min(a + max, b - 1); d > a; d--) if (!isO(d)) { const sc = dk && need && (cnt[d] || 0) > need ? cnt[d] : 0; if (sc < vs) { v = d; vs = sc; } }
-        for (d = a + max + 1; d < b && !v; d++) if (!isO(d)) v = d; if (!v) return; out.add(v); if (dk) cnt[v] = (cnt[v] || 0) + 1; a = v; } };
+        for (d = Math.min(a + max, b - 1); d > a; d--) if (!isO(d)) { const c = cnt[ck(p, d)] || 0, sc = dk && c > need ? c : 0; if (sc < vs) { v = d; vs = sc; } }
+        for (d = a + max + 1; d < b && !v; d++) if (!isO(d)) v = d; if (!v) return; out.add(v); if (dk) cnt[ck(p, v)] = (cnt[ck(p, v)] || 0) + 1; a = v; } };
       for (let d = a0; d <= last + 1; d++) {
         if (!M[d]) { if (a != null) fill(a, d); a = null; continue; } if (a == null) a = d;
         const x = has(p, d), here = present(p, d); if (here && !x && !out.has(d)) continue;
         fill(a, d); a = here && x && x.long ? d + 1 : d;
       }
     });
+    (S.set.outRules || []).forEach(R => { const a = Math.max(a0, toN(R.from)), b = Math.min(last, toN(R.to)), m = Math.max(0, R.max | 0);
+      S.people.forEach(p => { if (daily(S, p) || isSoc(p)) return; let run = 0;
+        for (let d = a; d <= b; d++) { if (isO(d) || !M[d]) continue; if (!present(p, d) || has(p, d) || ended(p, d) || V[p.id].has(d)) { run = 0; continue; } if (++run > m) { V[p.id].add(d); run = 0; } } }); });
     return V;
   }
   function status(S, days, p, n, V) {
@@ -750,7 +764,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
     const R = BASE();
     R.units.forEach(([u, posts, l]) => l.forEach(([n, ...a]) => add(n, u, { posts: posts.slice(), hist: histOf({ m: a[0], n: a[1], f: a[2], u: a[3], s: a[4] }) })));
     Object.keys(R.teams).forEach(t => R.teams[t].forEach(n => add(n, 'SoC', { team: t, posts: ['soc'] })));
-    const S = { v: 3, people, days: {}, swaps: [], log: [], fin: {}, set: { admins: [], start: R.start || toIso(Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5)), units: R.units.map(u => u[0]), rotName: R.rotName, teams: TEAMS(), posts: POSTS(), gap: 1, minOn: 3, minOffice: 2, officeUnit: R.units[0][0], officeUnits: R.office || [R.units[0][0]], daily: [], out: '14:30', maxOut: 3, leaveDebt: false, useHist: true, holAdd: {}, holDel: [] } }
+    const S = { v: 3, people, days: {}, swaps: [], log: [], fin: {}, set: { admins: [], start: R.start || toIso(Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5)), units: R.units.map(u => u[0]), rotName: R.rotName, teams: TEAMS(), posts: POSTS(), gap: 1, minOn: 3, minOffice: 2, officeUnit: R.units[0][0], deskN: R.desk || { [R.units[0][0]]: 2 }, outRules: R.outRules || [], daily: [], out: '14:30', maxOut: 3, leaveDebt: false, useHist: true, holAdd: {}, holDel: [] } }
     if (R.night === 'unit') setNight(S, 'unit');
     if (R.old) {
       const id = nm => (people.find(p => p.name === nm) || {}).id || null;
@@ -771,7 +785,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
     return S;
   }
   function unify(S) {
-    delete S.set.officePost; const U = S.set.units || []; S.set.officeUnits = deskU(S).filter(u => U.includes(u));
+    delete S.set.officePost; const U = S.set.units || []; if (!S.set.deskN) { S.set.deskN = {}; deskU(S).filter(u => U.includes(u)).forEach(u => { S.set.deskN[u] = S.set.minOffice | 0; }); } delete S.set.officeUnits; if (!S.set.outRules) S.set.outRules = [];
     S.set.daily = (S.set.daily || []).filter(u => u === 'SoC' || U.includes(u));
     if (!S.set.svc) {
       const G = S.set.gposts || {}, V = S.set.svc = {};
@@ -786,7 +800,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   }
 
   const migrate = x => x && x.v === 3 ? x : null;
-  return { toN, toIso, dow, hm, holiday, yearHolidays, easter, isOff, active, absence, present, isSoc, does, livePosts, win, winOf, hrs, slotsOf, shift, office, daily, serves, plan, status, gaps, cover, roster, exits, members, onDuty, tally, histH, generate, blank, issues, addSwap, delSwap, tradeWhy, trade, clashes, fixes, applyFix, why, big, LV, lvl, isPen, canCompare, compare, compareOld, unify, sync, svcKey, atDesk, canNight, setNight, defaults, migrate };
+  return { toN, toIso, dow, hm, holiday, yearHolidays, easter, isOff, active, absence, present, isSoc, does, livePosts, win, winOf, hrs, slotsOf, shift, office, daily, serves, plan, status, gaps, cover, roster, exits, members, onDuty, tally, histH, generate, blank, issues, addSwap, delSwap, tradeWhy, trade, clashes, fixes, applyFix, why, big, LV, lvl, isPen, canCompare, compare, compareOld, unify, sync, svcKey, atDesk, deskNeed, deskUnits, canNight, setNight, defaults, migrate };
 })();
 if (typeof module !== 'undefined') module.exports = E;
 </script>
@@ -982,6 +996,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   const pplOpts = (sel, empty, f) => '<option value="">' + empty + '</option>' + groupsOf().map(([g, l]) => { l = f ? l.filter(f) : l; return l.length ? '<optgroup label="' + esc(g) + '">' + opts(l.map(p => [p.id, p.name]), sel) + '</optgroup>' : ''; }).join('');
 
   const order = r => S.set.posts.filter(p => r.p[p.id]);
+  const ICON = { gate: '🚪', night: '🌙', cmd: '🎖️', soc: '🛡️' }, icon = p => p.icon || ICON[p.id] || '▪️';
   function dayHtml(n) {
     const iso = E.toIso(n), r = S.days[iso], off = E.isOff(S, n), hol = E.holiday(S, n), w = r ? E.issues(S, S.days, n) : [], before = n < E.toN(S.set.start);
     const hi = (id, p, i) => { const v = id ? E.lvl(P(id), n) : 0, c = [id && id === who ? 'hit' : '', v >= 2 ? 'av' + v : ''].filter(Boolean).join(' '); return ' data-s="' + iso + '.' + p.id + '.' + i + '"' + (c ? ' class="' + c + '"' : ''); }, name = id => { const t = id ? nm(id) : 'Κενό'; return t.length > 16 ? '<span class="lng">' + esc(t) + '</span>' : esc(t); };
@@ -990,13 +1005,20 @@ if (typeof module !== 'undefined') module.exports = XL;
     let h = '<span class="hd"><span class="d">' + (+iso.slice(8)) + '</span><span class="only">' + WD[E.dow(n)] + '</span><span class="hol" title="' + esc(hol) + '">' + esc(hol) + '</span><span class="ic">' +
       (swap ? '<span title="Έχει αλλαγή ανάμεσα σε ομάδες">⇄</span>' : '') + (r && r.lock ? '<span title="Κλειδωμένη: δεν αλλάζει με τη Δημιουργία">🔒</span>' : '') + (w.length ? '<span class="wn" title="' + esc(w.join('\n')) + '">!</span>' : '') + '</span></span>';
     if (r) {
-      const head = (p, x) => '<span class="ph">' + esc(p.tag) + (x ? ' <i>' + clock(x[0]) + '–' + clock(x[1]) + '</i>' : '') + '</span>';
-      order(r).filter(p => p.src === 'pool').forEach(p => { h += '<span class="po pl' + (p.svc ? ' main' : '') + '">' + head(p, E.winOf(S, p, n, r)) + r.p[p.id].map((id, i) => '<b' + hi(id, p, i) + '>' + name(id) + '</b>').join('') + '</span>'; });
-      const team = order(r).filter(p => p.src === 'team'), badge = '<span class="tm ' + color(r.team) + (on ? ' hit' : '') + '">' + esc(RN() + ' ' + r.team) + '</span>';
-      team.forEach(p => { const x = E.winOf(S, p, n, r) || [0, 0], l = r.p[p.id], ids = [...new Set(l)];
-        h += '<span class="po"><span class="hb">' + head(p, x) + badge + '</span>' + ids.map(id => { const z = l.map((v, i) => i).filter(i => l[i] === id).map(i => E.shift(x, l.length, i)); return '<span class="tr" title="' + esc((id ? nm(id) : 'Κενό') + ': ' + z.map(t => clock(t[0]) + '–' + clock(t[1])).join(', ')) + '"><span' + hi(id, p, l.indexOf(id)) + '>' + name(id) + '</span><i>' + z.map(t => clock(t[0])).join(', ') + '</i></span>'; }).join('') + '</span>'; });
-      if (am) h += '<span class="po"><b class="hit">Μέσα 07–' + clock(E.hm(S.set.out || '14:30')) + '</b></span>';
-      else if (!who && !off) { const V = plan(), l = S.people.filter(p => E.atDesk(S, p) && !E.daily(S, p) && V[p.id].has(n)); if (l.length) h += '<span class="po pl desk"><span class="ph">Γραφείο</span>' + l.map(p => '<b>' + name(p.id) + '</b>').join('') + '</span>'; }
+      const ln = (ic, t, body, tip) => body ? '<span class="ln" title="' + esc(tip) + '"><i>' + ic + '</i>' + (t ? '<small>' + t + '</small>' : '') + body + '</span>' : '';
+      const slot = (p, id, i) => '<b' + hi(id, p, i) + '>' + name(id) + '</b>', R = order(r), pool = R.filter(p => p.src === 'pool'), win = p => E.winOf(S, p, n, r);
+      const y = S.days[E.toIso(n - 1)], gone = []; if (y) S.set.posts.filter(p => p.svc && y.p[p.id]).forEach(p => { const w = E.winOf(S, p, n - 1, y); if (w && w[1] > 24) y.p[p.id].forEach(id => { if (id && !gone.includes(id)) gone.push(id); }); });
+      h += ln('↩️', '', gone.map(id => '<b' + (id === who ? ' class="hit"' : '') + '>' + name(id) + '</b>').join(''), 'Φεύγουν από υπηρεσία');
+      const early = pool.filter(p => { const w = win(p); return w && w[0] < 12; }), late = pool.filter(p => { const w = win(p); return w && w[0] >= 12; });
+      early.forEach(p => { const w = win(p); h += ln(icon(p), clock(w[0]) + '–' + clock(w[1]), r.p[p.id].map((id, i) => slot(p, id, i)).join(''), p.name); });
+      if (!off) { const V = plan(); E.deskUnits(S).forEach(u => { const l = S.people.filter(p => !E.isSoc(p) && p.group === u && (E.daily(S, p) || V[p.id].has(n))); h += ln('🏢', esc(u), l.map(p => '<b' + (p.id === who ? ' class="hit"' : '') + '>' + name(p.id) + '</b>').join('') || '<b class="miss">κανείς</b>', 'Μένουν στο γραφείο ' + u); }); }
+      if (late.length) { const seen = {}, at = Math.min(...late.map(p => win(p)[0]), E.hm(S.set.out || '14:30'));
+        late.forEach(p => r.p[p.id].forEach((id, i) => { if (!id || !seen[id]) (seen[id || '_' + p.id + i] = seen[id || '_' + p.id + i] || { b: slot(p, id, i), ic: '' }); (seen[id || '_' + p.id + i]).ic += icon(p); }));
+        h += ln('🕝', clock(at), Object.values(seen).map(x => x.b.replace('</b>', '<i>' + x.ic + '</i></b>')).join(''), 'Έρχονται για υπηρεσία: ' + late.map(p => p.name + ' ' + clock(win(p)[0]) + '–' + clock(win(p)[1])).join(', ')); }
+      const team = R.filter(p => p.src === 'team'), badge = '<span class="tm ' + color(r.team) + (on ? ' hit' : '') + '">' + esc(RN() + ' ' + r.team) + '</span>';
+      team.forEach(p => { const x = win(p) || [0, 0], l = r.p[p.id], ids = [...new Set(l)];
+        h += '<span class="po"><span class="hb"><span class="ph">' + icon(p) + ' ' + esc(p.tag) + ' <i>' + clock(x[0]) + '–' + clock(x[1]) + '</i></span>' + badge + '</span>' + ids.map(id => { const z = l.map((v, i) => i).filter(i => l[i] === id).map(i => E.shift(x, l.length, i)); return '<span class="tr" title="' + esc((id ? nm(id) : 'Κενό') + ': ' + z.map(t => clock(t[0]) + '–' + clock(t[1])).join(', ')) + '"><span' + hi(id, p, l.indexOf(id)) + '>' + name(id) + '</span><i>' + z.map(t => clock(t[0])).join(', ') + '</i></span>'; }).join('') + '</span>'; });
+      if (am && off) h += '<span class="ln"><i>🏢</i><b class="hit">Μέσα</b></span>';
       if (r.team && !team.length && teamOn()) h += '<span class="po">' + badge + '</span>';
     } else h += '<span class="note">' + (before ? 'Πριν από την έναρξη<small class="noprint">Πάτα για να περάσεις τι έγινε</small>' : 'Χωρίς πρόγραμμα') + '</span>';
     const cls = 'day' + (off ? ' off' : '') + (n === today() ? ' today' : '') + (who && r && !hit ? ' dim' : '') + (before && !r ? ' void' : '');
@@ -1022,7 +1044,7 @@ if (typeof module !== 'undefined') module.exports = XL;
       '<label>Δείξε <select id="who">' + pplOpts(who, 'Όλους') + '</select></label><span class="grow"></span>' + (bad ? '<span class="wn noprint">' + bad + (bad === 1 ? ' μέρα θέλει' : ' μέρες θέλουν') + ' έλεγχο</span>' : '') +
       (holes ? '<button class="btn pri" data-a="cover">Κάλυψη κενών (' + holes + ')</button>' : '') + (past.length ? '<button class="btn" data-a="undo">Αναίρεση</button>' : '') +
       '<button class="btn" data-a="print">Εκτύπωση</button><button class="btn" data-a="gen3"' + dis + '>Δημιουργία 3 μηνών</button><button class="btn' + (holes ? '' : ' pri') + '" data-a="gen1"' + dis + '>Δημιουργία μήνα</button></div>' +
-      (S.people.length ? '' : '<section class="box"><h3>Ξεκίνα από τα άτομα</h3><p>Πρόσθεσέ τα στην καρτέλα Άτομα ή άνοιξε ένα αντίγραφο από άλλη συσκευή.</p><div class="acts"><button class="btn pri" data-t="ppl">Άτομα</button><button class="btn" data-t="set">Άνοιγμα αντιγράφου</button></div></section>') + mineHtml() + copyHtml() + '<div class="wd">' + WD.map(d => '<span>' + d + '</span>').join('') + '</div><div class="cal' + (E.dow(a) + b - a + 1 > 35 ? ' w6' : '') + '">' + cells + '</div>' +
+      (S.people.length ? '' : '<section class="box"><h3>Ξεκίνα από τα άτομα</h3><p>Πρόσθεσέ τα στην καρτέλα Άτομα ή άνοιξε ένα αντίγραφο από άλλη συσκευή.</p><div class="acts"><button class="btn pri" data-t="ppl">Άτομα</button><button class="btn" data-t="set">Άνοιγμα αντιγράφου</button></div></section>') + mineHtml() + copyHtml() + '<p class="calkey"><span>↩️ φεύγουν από υπηρεσία</span>' + S.set.posts.filter(p => p.on && !p.gone).map(p => '<span>' + icon(p) + ' ' + esc(p.name) + '</span>').join('') + (E.deskUnits(S).length ? '<span>🏢 μένουν στο γραφείο</span>' : '') + '<span>🕝 έρχονται για υπηρεσία</span></p><div class="wd">' + WD.map(d => '<span>' + d + '</span>').join('') + '</div><div class="cal' + (E.dow(a) + b - a + 1 > 35 ? ' w6' : '') + '">' + cells + '</div>' +
       '<div class="key"><span>Σύρε ένα όνομα πάνω σε άλλο για να αλλάξουν</span><span>Πάτα μια μέρα για όλες τις επιλογές</span>' + stepNote() + '<span>⇄ αλλαγή ανάμεσα σε ομάδες</span><span>🔒 κλειδωμένη μέρα</span></div>';
   }
 
@@ -1115,7 +1137,7 @@ if (typeof module !== 'undefined') module.exports = XL;
       (pens.length ? '<details' + ((cur.pen || []).length ? ' open' : '') + '><summary>Υπηρεσία ποινής</summary><p class="note">Με τικ, η θέση δεν μετράει στη δικαιοσύνη: ο τιμωρημένος δεν «ξεχρεώνει» άλλη υπηρεσία.</p><div class="ck">' + pens.join('') + '</div></details>' : '') +
       '<label class="c"><input type="checkbox" name="lock" checked><span>Κλείδωμα: να μην αλλάξει όταν ξαναφτιάξω το πρόγραμμα</span></label>' + (fin ? '<label class="f">Αιτιολογία (ο μήνας είναι οριστικός)<input type="text" name="why" maxlength="120" autocomplete="off"></label>' : '') + '<p class="note" id="of" hidden></p><div id="dw"></div>' + whyHtml(n) + ACTS(), el => { const r = take(), w = fin ? el.why.value.trim() : ''; if (fin && !w) return f.fail('Γράψε αιτιολογία: ο μήνας είναι οριστικός.'); dlg().close(); change(() => { S.days[iso] = r; }, 'Η ' + dm(iso) + ' άλλαξε.', w); });
     const take = () => { const r = JSON.parse(JSON.stringify(cur)), el = f.elements; L.forEach(p => { r.p[p.id] = r.p[p.id].map((_, i) => el[p.id + '.' + i].value || null); }); if (r.team !== r.rot) r.tfix = true; else delete r.tfix; if (el.lock.checked) r.lock = true; else delete r.lock; const pen = [...f.querySelectorAll('[name^="pen."]:checked')].map(x => x.name.slice(4)); if (pen.length) r.pen = pen; else delete r.pen; return r; };
-    const warn = () => { const X = Object.assign({}, S.days, { [iso]: take() }), w = E.issues(S, X, n), o0 = E.office(S, X, n), V = o0 && E.plan(S, X), o = o0 && o0.filter(p => E.daily(S, p) || V[p.id].has(n)); if (o) { $('#of').hidden = false; $('#of').textContent = 'Στο γραφείο το πρωί: ' + (o.map(p => p.name).join(', ') || 'κανείς') + '.'; } $('#dw').innerHTML = w.length ? '<ul class="ws">' + w.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : ''; };
+    const warn = () => { const X = Object.assign({}, S.days, { [iso]: take() }), w = E.issues(S, X, n), U = E.deskUnits(S), V = U.length && !E.isOff(S, n) && E.plan(S, X); if (V) { $('#of').hidden = false; $('#of').textContent = U.map(u => '🏢 ' + u + ': ' + (S.people.filter(p => !E.isSoc(p) && p.group === u && !E.daily(S, p) && V[p.id].has(n)).map(p => p.name).join(', ') || 'κανείς')).join(' · '); } $('#dw').innerHTML = w.length ? '<ul class="ws">' + w.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : ''; };
     f.onchange = e => {
       if (e.target.name === 'team') {
         const keep = take(); cur.p = keep.p; cur.team = e.target.value; cur.on = E.members(S, n, cur.team).map(p => p.id);
@@ -1378,12 +1400,12 @@ if (typeof module !== 'undefined') module.exports = XL;
     const gpH = team ? '' : '<fieldset><legend>Υπηρεσίες που κάνει' + (n ? ' (τις παίρνουν και οι ' + n + ')' : '') + '</legend><div class="ck">' + GP.map(x => '<label class="c"><input type="checkbox" name="gp" value="' + x.id + '"' + (had.includes(x.id) ? ' checked' : '') + '><span>' + esc(x.name) + (x.on ? '' : ' (κλειστή)') + '</span></label>').join('') + '</div></fieldset>';
     const cand = team ? S.people.filter(E.isSoc) : unit ? S.people : [], where = p => E.isSoc(p) ? (team ? (p.team || 'χωρίς ομάδα') : RN() + (p.team ? ' ' + p.team : '')) : (p.group || 'χωρίς πόστο');
     const memH = cand.length ? '<fieldset class="who"><legend>Ποιοι ανήκουν</legend><div class="ck">' + cand.map(p => '<label class="c"><input type="checkbox" name="mem" value="' + p.id + '"' + (key && inG(p) ? ' checked' : '') + '><span>' + esc(p.name) + (key && inG(p) ? '' : ' <small>' + esc(where(p)) + '</small>') + '</span></label>').join('') + '</div><p class="note">Όποιος μπει εδώ φεύγει από το πόστο ή την ομάδα που ήταν. Για νέο άτομο, «Νέο άτομο».</p></fieldset>' : '';
-    const dk = soc ? 'SoC' : key, dailyH = team ? '' : '<label class="f">Πότε έρχονται στη μονάδα<select name="daily">' + opts([['', 'Μόνο σε υπηρεσία'], ['1', 'Κάθε εργάσιμη πρωί']], key && (S.set.daily || []).includes(dk) ? '1' : '') + '</select></label>';
+    const dk = soc ? 'SoC' : key, dailyH = team ? '' : '<div class="row"><label class="f">Πότε έρχονται στη μονάδα<select name="daily">' + opts([['', 'Μόνο σε υπηρεσία'], ['1', 'Όλοι κάθε εργάσιμη πρωί']], key && (S.set.daily || []).includes(dk) ? '1' : '') + '</select></label>' + (unit ? '<label class="f">Στο γραφείο κάθε εργάσιμη, τουλάχιστον<select name="desk">' + opts([['0', 'Κανείς']].concat(num(1, 9)), String(key ? E.deskNeed(S, key) : 0)) + '</select></label>' : '') + '</div>' + (unit ? '<p class="note">Μένουν στο γραφείο του πόστου, χωρίς υπηρεσία, για να γίνονται οι δουλειές. Όποιος έχει υπηρεσία εκείνη τη μέρα δεν μετράει.</p>' : '');
     const f = form('<h2>' + esc(title) + '</h2>' + (soc ? '' : '<div class="row"><label class="f">Όνομα<input type="text" name="gname" maxlength="16" value="' + esc(key || '') + '"></label>' + (team ? '<label class="f">Χρώμα<select name="color">' + opts(COL, t ? t.color : nextC) + '</select></label>' : '') + '</div>') +
       gpH + dailyH + memH + (key && n && !soc ? '<label class="f">Αν διαγραφεί, ' + (n === 1 ? 'το άτομο πάει' : 'τα ' + n + ' άτομα πάνε') + ' σε<select name="move">' + opts(rest.map(x => [x, team ? RN() + ' ' + x : x]), rest[0], team ? RN() + ' χωρίς ομάδα' : 'Χωρίς πόστο') + '</select></label>' : '') + (team ? '<p class="note">Οι υπηρεσίες των ομάδων αλλάζουν από το «Αλλαγή» του ' + esc(RN()) + '. Η νέα σειρά των ομάδων συνεχίζει από την τελευταία μέρα πριν από τον μήνα που θα ξαναφτιάξεις.</p>' : '') + ACTS(key && !soc ? 'Διαγραφή' : ''), el => {
       const name = soc ? 'SoC' : el.gname.value.trim(); if (!name) return f.fail('Γράψε όνομα.'); if (!soc && (rest.includes(name) || name === 'SoC')) return f.fail('Το όνομα χρησιμοποιείται ήδη.');
       const gp = [...f.querySelectorAll('input[name=gp]:checked')].map(x => x.value), on = new Set([...f.querySelectorAll('input[name=mem]:checked')].map(x => x.value)), dy = el.daily ? !!el.daily.value : null;
-      const was = JSON.stringify([had.slice().sort(), mem.map(p => p.id).sort()]), now = JSON.stringify([gp.slice().sort(), cand.length ? [...on].sort() : mem.map(p => p.id).sort()]);
+      const dn = el.desk ? +el.desk.value : null, was = JSON.stringify([had.slice().sort(), mem.map(p => p.id).sort(), key ? E.deskNeed(S, key) : 0]), now = JSON.stringify([gp.slice().sort(), cand.length ? [...on].sort() : mem.map(p => p.id).sort(), dn == null ? (key ? E.deskNeed(S, key) : 0) : dn]);
       const s0 = S.set.officeUnit; dlg().close(); change(() => {
         const V = S.set.svc = S.set.svc || {};
         if (team) {
@@ -1392,18 +1414,19 @@ if (typeof module !== 'undefined') module.exports = XL;
           cand.forEach(p => { const x = P(p.id); if (on.has(p.id)) x.team = name; else if (x.team === name) x.team = ''; });
         } else {
           if (unit) {
-            if (key) { S.set.units = S.set.units.map(u => u === key ? name : u); S.people.forEach(p => { if (!E.isSoc(p) && p.group === key) p.group = name; }); if (s0 === key) S.set.officeUnit = name; S.set.officeUnits = (S.set.officeUnits || []).map(u => u === key ? name : u); S.set.daily = (S.set.daily || []).map(u => u === key ? name : u); delete V[key]; }
+            if (key) { S.set.units = S.set.units.map(u => u === key ? name : u); S.people.forEach(p => { if (!E.isSoc(p) && p.group === key) p.group = name; }); if (s0 === key) S.set.officeUnit = name;  S.set.daily = (S.set.daily || []).map(u => u === key ? name : u); delete V[key]; }
             else { S.set.units.push(name); if (!S.set.officeUnit) S.set.officeUnit = name; }
             cand.forEach(p => { const x = P(p.id); if (on.has(p.id)) { x.group = name; x.team = ''; } else if (!E.isSoc(x) && x.group === name) x.group = ''; });
           }
           V[name] = gp; S.set.daily = (S.set.daily || []).filter(u => u !== name); if (dy) S.set.daily.push(name);
+          if (dn != null) { const N = S.set.deskN = S.set.deskN || {}; if (key && key !== name) delete N[key]; if (dn) N[name] = dn; else delete N[name]; }
         }
         E.sync(S);
       }, (key ? 'Αποθηκεύτηκε.' : 'Προστέθηκε: ' + name + '.') + (was !== now ? REDO : ''));
     });
     if (key && !soc) $('#del').onclick = () => {
       const to = f.elements.move ? f.elements.move.value : '';
-      dlg().close(); change(() => { if (team) { S.set.teams = S.set.teams.filter(x => x.name !== key); S.people.forEach(p => { if (E.isSoc(p) && p.team === key) p.team = to; }); } else { S.set.units = S.set.units.filter(x => x !== key); if (S.set.svc) delete S.set.svc[key]; S.people.forEach(p => { if (!E.isSoc(p) && p.group === key) p.group = to; }); if (S.set.officeUnit === key) S.set.officeUnit = S.set.units[0] || ''; S.set.officeUnits = (S.set.officeUnits || []).filter(u => u !== key); S.set.daily = (S.set.daily || []).filter(u => u !== key); } E.sync(S); }, 'Διαγράφηκε: ' + key + '.' + REDO);
+      dlg().close(); change(() => { if (team) { S.set.teams = S.set.teams.filter(x => x.name !== key); S.people.forEach(p => { if (E.isSoc(p) && p.team === key) p.team = to; }); } else { S.set.units = S.set.units.filter(x => x !== key); if (S.set.svc) delete S.set.svc[key]; S.people.forEach(p => { if (!E.isSoc(p) && p.group === key) p.group = to; }); if (S.set.officeUnit === key) S.set.officeUnit = S.set.units[0] || ''; if (S.set.deskN) delete S.set.deskN[key]; S.set.daily = (S.set.daily || []).filter(u => u !== key); } E.sync(S); }, 'Διαγράφηκε: ' + key + '.' + REDO);
     };
   }
 
@@ -1532,7 +1555,8 @@ if (typeof module !== 'undefined') module.exports = XL;
       (E.canNight(S) ? '<label class="f">Πύλη τις καθημερινές από τις 15:00<select id="night">' + opts([['unit', 'Ένας από ' + units() + ' (όπως γίνεται σήμερα)'], ['soc', 'Η ομάδα ' + RN() + ' με το 24ωρο (πρόταση)']], s.night === 'unit' || S.set.posts.some(p => p.id === 'night' && p.on) ? 'unit' : 'soc') + '</select></label><p class="note">' + (c => 'Με τον σημερινό τρόπο: αν το βράδυ το έχει κάποιος που κάνει και «' + esc(c.name) + '», το κάνει αυτός και τον καλύπτει στην πύλη το ' + esc(RN()) + ' ως τις ' + (c.work ? c.work.to : '') + '. Αλλιώς μένει άλλος για το «' + esc(c.name) + '».')(S.set.posts.find(p => p.id === 'cmd')) + '</p>' : '') +
       '<div class="row"><label class="f">Μέρες ανάμεσα σε δύο υπηρεσίες, τουλάχιστον<select data-num="gap">' + opts(num(1, 5), String(s.gap)) + '</select></label><label class="f">Λιγότερα άτομα που δέχομαι στο 24ωρο<select data-num="minOn">' + opts(num(1, 9), String(s.minOn)) + '</select></label></div>' +
       '<div class="row"><label class="f">Ώρα εξόδου το μεσημέρι<input type="time" data-set="out" value="' + (s.out || '14:30') + '"></label><label class="f">Μέγιστες μέρες απουσίας<select data-num="maxOut">' + opts([['0', 'Χωρίς όριο']].concat(num(1, 10)), String(s.maxOut)) + '</select></label></div><p class="note">Η ώρα εξόδου γράφεται στα φύλλα άδειας. Όποιος πάει να λείψει πάνω από το όριο χωρίς άδεια, μπαίνει ένα πρωινό ενδιάμεσα. Σε ΣΚ και αργίες μπαίνει την επόμενη εργάσιμη.</p><p class="note">Πότε έρχεται κάθε πόστο στη μονάδα αλλάζει από το «Αλλαγή» του, στα Άτομα. Για ένα μόνο άτομο, από το όνομά του.</p>' + '<p class="note">Όποιος κάνει υπηρεσία που τελειώνει την επόμενη μέρα (16 έως 24 ώρες) έχει πάντα έξοδο τη μέρα που τελειώνει.</p>' +
-      '<div class="row"><label class="f">Άτομα στο γραφείο κάθε πρωί, τουλάχιστον<select data-num="minOffice">' + opts(num(0, 9), String(s.minOffice)) + '</select></label><fieldset class="f"><legend>Από ποια πόστα</legend><div class="ck">' + s.units.map(u => '<label class="c"><input type="checkbox" data-ou="' + esc(u) + '"' + ((s.officeUnits || []).includes(u) ? ' checked' : '') + '><span>' + esc(u) + '</span></label>').join('') + '</div></fieldset></div>' +
+      '<p class="note">Πόσοι μένουν στο γραφείο κάθε εργάσιμη ορίζεται στο «Αλλαγή» κάθε πόστου, στα Άτομα.</p>' +
+      '<fieldset class="f"><legend>Όριο απουσίας για διάστημα (μετράνε μόνο οι εργάσιμες)</legend>' + (s.outRules || []).map((x, i) => '<div class="ab"><span>' + dm(x.from) + ' – ' + dm(x.to) + ': το πολύ ' + x.max + (x.max === 1 ? ' εργάσιμη' : ' εργάσιμες') + '</span><span class="grow"></span><button class="btn sm" data-orx="' + i + '">Αφαίρεση</button></div>').join('') + '<form class="ab" id="orf"><input type="date" required aria-label="Από"><input type="date" required aria-label="Έως"><select aria-label="Το πολύ εργάσιμες απουσίας">' + opts(num(0, 5), '1') + '</select><button class="btn">Προσθήκη</button></form><p class="note">Π.χ. στις γιορτές: όποιος θα έλειπε περισσότερες εργάσιμες συνεχόμενα, μπαίνει ένα πρωί. Τα ΣΚ και οι αργίες δεν μετράνε.</p></fieldset>' +
       (s.teams.length ? '<p>Σειρά ομάδων από την έναρξη</p><div class="row">' + s.teams.map((t, i) => '<label class="f">' + (i + 1) + 'η μέρα<select data-team="' + i + '">' + opts(s.teams.map(x => [x.name, x.name]), t.name) + '</select></label>').join('') + '</div>' : '') +
       (S.people.some(p => p.hist) ? ck('useHist', 'Να μετρούν όσα έκανε ο καθένας στην πύλη πριν την έναρξη') : '') + ck('leaveDebt', 'Όποιος λείπει με άδεια να αναπληρώνει μετά όσες υπηρεσίες έχασε') + '<p class="note">Οι αλλαγές ισχύουν όταν ξαναφτιάξεις το πρόγραμμα. Ώρες κάθε υπηρεσίας αλλάζουν στις Υπηρεσίες, τα πόστα και τα άτομά τους στα Άτομα.</p></section>' +
       '<section class="box stack"><h3>Διαχειριστές</h3><p>Όσοι αλλάζουν το πρόγραμμα. Κάθε αλλαγή γράφεται στο ιστορικό με το όνομα που έχει διαλεχτεί πάνω δεξιά.</p><p class="note">Δεν είναι κωδικός: όποιος ανοίγει αυτόν τον browser μπορεί να αλλάξει. Χρησιμεύει για να ξέρετε ποιος έκανε τι.</p>' + (s.admins.length ? '<ul class="ppl">' + s.admins.map(a => '<li class="ab"><span>' + esc(a) + '</span><span class="grow"></span><button class="btn" data-adm="' + esc(a) + '" aria-label="Αφαίρεση: ' + esc(a) + '">Αφαίρεση</button></li>').join('') + '</ul>' : '') + '<form class="ab" id="af"><input type="text" required maxlength="30" placeholder="Όνομα, π.χ. Λοχίας Παπαδόπουλος" aria-label="Όνομα διαχειριστή"><button class="btn">Προσθήκη</button></form></section>' +
@@ -1571,6 +1595,7 @@ if (typeof module !== 'undefined') module.exports = XL;
     else if (d.fix) { const x = FX[+d.fix]; if (x) needWhy([x.c.d, x.f.d2], w => change(() => E.applyFix(S, x.f, 's' + uid()), nm(x.c.id) + ', ' + dm(x.c.d).slice(0, 5) + ': ' + fixText(x.c, x.f) + '.', w)); }
     else if (d.adm) change(() => { S.set.admins = S.set.admins.filter(x => x !== d.adm); }, 'Αφαιρέθηκε ο διαχειριστής ' + d.adm + '.');
     else if (d.sw) { const sw = S.swaps.find(x => x.id === d.sw); needWhy(sw ? [sw.d1, sw.d2] : [], w => change(() => E.delSwap(S, d.sw), 'Η αλλαγή ακυρώθηκε' + (sw ? ': ' + nm(sw.a) + ' με ' + nm(sw.b) : '') + '.', w)); }
+    else if (d.orx != null) change(() => { S.set.outRules.splice(+d.orx, 1); }, 'Το όριο αφαιρέθηκε.' + REDO);
     else if (d.hd) change(() => { if (S.set.holAdd[d.hd]) delete S.set.holAdd[d.hd]; else S.set.holDel.push(d.hd); }, 'Η αργία αφαιρέθηκε.' + REDO);
     else if (d.a) ACT[d.a]();
   });
@@ -1581,7 +1606,6 @@ if (typeof module !== 'undefined') module.exports = XL;
     const back = () => { const k = ['can', 'all', 'on'].find(x => d[x]); const x = k && document.querySelector('[data-' + k + '="' + d[k] + '"]'); if (x) x.focus({ preventScroll: true }); };
     if (t.id === 'who') { who = t.value; render(); $('#who').focus(); }
     else if (t.id === 'wh') { withHist = t.checked; render(); $('#wh').focus(); }
-    else if (d.ou != null) change(() => { const L = (S.set.officeUnits || []).filter(u => u !== d.ou); if (t.checked) L.push(d.ou); S.set.officeUnits = S.set.units.filter(u => L.includes(u)); }, 'Η ρύθμιση αποθηκεύτηκε.' + REDO);
     else if (t.id === 'fm') { fairM = t.value; render(); $('#fm').focus(); }
     else if (t.id === 'night') change(() => E.setNight(S, t.value), (t.value === 'unit' ? 'Το βράδυ των καθημερινών το κρατά ένας από ' + units() + '.' : 'Το βράδυ των καθημερινών το κρατά το ' + RN() + '.') + REDO);
     else if (t.id === 'xfile' && t.files[0]) { avImport(t.files[0]); t.value = ''; }
@@ -1601,6 +1625,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   });
   document.addEventListener('submit', e => {
     if (e.target.id === 'af') { e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (v && !S.set.admins.includes(v)) change(() => { S.set.admins.push(v); try { if (!admin()) localStorage.setItem(ADM, v); } catch (err) { /* μόνο για το ιστορικό */ } }, 'Προστέθηκε διαχειριστής: ' + v + '.'); return; }
+    if (e.target.id === 'orf') { e.preventDefault(); const i = e.target.querySelectorAll('input'), from = i[0].value, to = i[1].value, max = +e.target.querySelector('select').value; if (from && to && to >= from) change(() => { (S.set.outRules = S.set.outRules || []).push({ from, to, max }); }, 'Το όριο μπήκε.' + REDO); else toast('Η τελευταία μέρα είναι πριν από την πρώτη.'); return; }
     if (e.target.id !== 'hf') return; e.preventDefault(); const i = e.target.querySelectorAll('input'), d = i[0].value, n = i[1].value.trim();
     if (d && n) change(() => { S.set.holAdd[d] = n; }, 'Η αργία προστέθηκε.' + REDO);
   });
