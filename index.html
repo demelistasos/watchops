@@ -173,6 +173,8 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
 .bh h3 .svcs{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}
 .socb>.two{margin-top:8px}
 .who label small{color:var(--mute);font-size:12px}
+
+.bar .f.inl{flex-direction:row;align-items:center;gap:6px;margin:0}
 </style><style id="page"></style></head><body><header class="top"><div class="in mast"><h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 278 40" role="img" aria-label="WatchOps" fill="none" stroke="currentColor" stroke-width="6.400" stroke-linejoin="bevel"><path transform="translate(0 0)" d="M3 2L13 38L24 6L35 38L45 2"/><path transform="translate(47 0)" d="M2 39L17 3H19L34 39M8.500 28H27.500"/><path transform="translate(79 0)" d="M0 4.200H28M14 4.200V39"/><path transform="translate(108 0)" d="M29 8A15.800 15.800 0 1 0 29 32"/><path transform="translate(142 0)" d="M3.500 1V39M27 1V39M3.500 20H27"/><path transform="translate(219 0)" d="M3.500 39V4.200H15A9.700 9.700 0 0 1 15 23.600H3.500"/><path transform="translate(247 0)" d="M26 9.500C23.500 6 19.500 4.200 15 4.200C8.500 4.200 4.500 7.300 4.500 11.800C4.500 22 26.500 16.500 26.500 28C26.500 33 21.500 35.800 15.500 35.800C10 35.800 5.500 33.700 2.500 29.800"/><g stroke="#e8eda0"><circle cx="195" cy="20" r="16"/><path d="M195 10.500V20L201.500 24" stroke-width="4"/></g></svg></h1><nav aria-label="Ενότητες"></nav></div><div class="in" id="now"></div></header><main></main><dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
 <script>const ROSTER = { rotName: 'Ομάδα', posts: [{ id: 'duty', name: 'Υπηρεσία', tag: 'Υπηρεσία', on: true, src: 'pool', step: 2, svc: true, follow: '', work: { from: '08:00', to: 'next', n: 1 }, off: { from: '08:00', to: 'next', n: 1 } }], units: [['Τμήμα 1', [], []], ['Τμήμα 2', [], []]], teams: {} }, WATCHOPS_BLANK = true;</script>
 <script>const E = (() => {
@@ -916,7 +918,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   const clock = (h, full) => { h = ((h % 24) + 24) % 24; const a = Math.floor(h + 1e-6), m = Math.round((h - a) * 60); return String(a).padStart(2, '0') + (m || full ? ':' + String(m).padStart(2, '0') : ''); };
   const uid = () => 'x' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 
-  let S, tab = 'cal', who = '', cmp = null, cmpOld = null, saveBad = false, withHist = true;
+  let S, tab = 'cal', who = '', cmp = null, cmpOld = null, saveBad = false, withHist = true, fairM = '';
   const ISO = /^\d{4}-\d\d-\d\d$/, ID = /^[\w-]+$/, TM = /^\d\d:\d\d$/, str = x => typeof x === 'string', arr = Array.isArray, obj = x => !!x && typeof x === 'object' && !arr(x);
   const okAbs = p => arr(p.abs) && p.abs.every(a => ISO.test(a.from) && ISO.test(a.to)) && (!p.from || ISO.test(p.from)) && (!p.to || ISO.test(p.to));
   const span = t => t.from + '–' + (t.to === 'next' ? 'επόμενη αλλαγή' : t.to);
@@ -1201,18 +1203,20 @@ if (typeof module !== 'undefined') module.exports = XL;
     const o = slips().find(y => y.x.p.id === d.slip); document.querySelector('[data-dur="' + d.slip + '"]').textContent = dur(o); $('#slips').innerHTML = slipPrev();
   }
 
+  const fairMonths = () => [...new Set(Object.keys(S.days).map(d => d.slice(0, 7)))].sort();
+  const fairDays = () => { if (fairM && !fairMonths().includes(fairM)) fairM = ''; if (!fairM) return S.days; const o = {}; Object.keys(S.days).forEach(d => { if (d.startsWith(fairM)) o[d] = S.days[d]; }); return o; };
   function fairData() {
-    const T = E.tally(S, S.days), pool = shown().filter(p => p.src === 'pool'), act = S.people.filter(p => pool.some(x => E.does(p, x)) || T[p.id].h), H = p => withHist && p.hist;
+    const D = fairDays(), T = E.tally(S, D), pool = shown().filter(p => p.src === 'pool'), act = S.people.filter(p => pool.some(x => E.does(p, x)) || T[p.id].h), H = p => !fairM && withHist && p.hist, inM = n => !fairM || E.toIso(n).startsWith(fairM);
     const ks = new Set(); S.people.forEach(p => { Object.keys(T[p.id].k).forEach(k => ks.add(k)); if (H(p)) Object.keys(p.hist).forEach(k => { if (k !== 'we') ks.add(k); }); });
     const keys = [...ks].sort((a, b) => a.slice(1) - b.slice(1)), side = S.set.posts.filter(p => p.src === 'pool' && !p.svc && S.people.some(x => T[x.id].px[p.id]));
-    const R = act.map(p => { const t = T[p.id], h = H(p); return { p, c: keys.map(k => (t.k[k] || 0) + (h ? h[k] || 0 : 0)), we: t.we + (h ? h.we || 0 : 0), big: t.big, pen: t.pen, s: side.map(x => t.px[x.id] || (E.does(p, x) ? 0 : null)), h: t.h + (h ? E.histH(p) : 0), am: plan()[p.id].size }; });
+    const R = act.map(p => { const t = T[p.id], h = H(p); return { p, c: keys.map(k => (t.k[k] || 0) + (h ? h[k] || 0 : 0)), we: t.we + (h ? h.we || 0 : 0), big: t.big, pen: t.pen, s: side.map(x => t.px[x.id] || (E.does(p, x) ? 0 : null)), h: t.h + (h ? E.histH(p) : 0), am: [...plan()[p.id]].filter(inM).length }; });
     return { T, R, keys, side };
   }
   function viewFair() {
-    const { T, R, keys, side } = fairData(), ks = Object.keys(S.days).sort(), soc = S.people.filter(E.isSoc);
+    const { T, R, keys, side } = fairData(), ks = Object.keys(fairDays()).sort(), soc = S.people.filter(E.isSoc), ms = fairMonths();
     const F = R.filter(r => E.serves(S, r.p)), avg = mean(F, r => r.h), mx = Math.max(8, ...F.map(r => Math.abs(r.h - avg))), hasH = S.people.some(p => p.hist);
     const bar = d => { const w = Math.abs(d) / mx * 50; return '<span class="dv"><u style="left:' + (d < 0 ? 50 - w : 50) + '%;width:' + w + '%"></u></span>'; };
-    return '<div class="bar"><h2>Δικαιοσύνη</h2><span class="note">' + (ks.length ? dm(ks[0]) + ' – ' + dm(ks[ks.length - 1]) : 'κανένα πρόγραμμα ακόμα') + '</span><span class="grow"></span>' + (hasH ? '<label class="c"><input type="checkbox" id="wh"' + (withHist ? ' checked' : '') + '><span>Μαζί με τα παλιά πριν την έναρξη</span></label>' : '') + '<button class="btn" data-a="csv">Εξαγωγή για Excel</button><button class="btn" data-a="print">Εκτύπωση</button></div>' +
+    return '<div class="bar"><h2>Δικαιοσύνη</h2><span class="note">' + (ks.length ? dm(ks[0]) + ' – ' + dm(ks[ks.length - 1]) : 'κανένα πρόγραμμα ακόμα') + '</span><span class="grow"></span>' + (ms.length > 1 ? '<label class="f inl">Δείξε<select id="fm">' + opts([['', 'Όλο το διάστημα']].concat(ms.map(m => [m, monName(m)])), fairM) + '</select></label>' : '') + (hasH && !fairM ? '<label class="c"><input type="checkbox" id="wh"' + (withHist ? ' checked' : '') + '><span>Μαζί με τα παλιά πριν την έναρξη</span></label>' : '') + '<button class="btn" data-a="csv">Εξαγωγή για Excel</button><button class="btn" data-a="print">Εκτύπωση</button></div>' +
       sumHtml(F, avg, ks) + '<section class="box"><h3>' + esc(units()) + '</h3><p class="note">Οι ώρες μετρούν όλες τις υπηρεσίες που μοιράζονται. Η διαφορά είναι από τον μέσο όρο. Τα πρωινά χωρίς υπηρεσία είναι για το γραφείο ή για το όριο απουσίας, και δεν μετρούν στις ώρες.</p><div class="scroll"><table><thead><tr><th>Άτομο</th>' +
       keys.map(k => '<th>' + nf(k.slice(1), 2) + 'ωρο</th>').join('') + '<th>ΣΚ/αργίες</th><th>Γιορτές, τριήμερα</th>' + side.map(p => '<th>' + esc(p.name) + '</th>').join('') + '<th>Ώρες</th><th>Διαφορά</th><th></th><th>Πρωινά χωρίς υπηρεσία</th></tr></thead><tbody>' +
       R.map(r => '<tr><td>' + esc(r.p.name) + ' <small>' + esc(E.isSoc(r.p) ? RN() : r.p.group) + '</small></td>' + r.c.map(x => '<td>' + x + '</td>').join('') + '<td>' + r.we + '</td><td>' + r.big + '</td>' + r.s.map(x => '<td>' + (x == null ? '–' : x) + '</td>').join('') + '<td>' + nf(r.h) + '</td>' + (F.includes(r) ? '<td>' + sg(r.h - avg) + '</td><td>' + bar(r.h - avg) + '</td>' : '<td>–</td><td></td>') + '<td>' + (E.daily(S, r.p) ? 'κάθε' : r.am) + '</td></tr>').join('') +
@@ -1228,7 +1232,7 @@ if (typeof module !== 'undefined') module.exports = XL;
     const L = ['Υπηρεσίες ανά άτομο: ' + rg(cnt) + '.', 'Σε ΣΚ και αργίες: ' + rg(r => r.we) + '.', 'Σε γιορτές και τριήμερα: ' + rg(r => r.big) + '.', 'Ώρες: όλοι μέσα σε ±' + nf(mx) + ' από τον μέσο όρο των ' + nf(avg) + '.'];
     if (d3) L.push('Δηλώσεις «' + E.LV[3] + '»: τηρήθηκαν ' + (d3 - C.filter(c => c.v === 3).length) + ' από ' + d3 + '.'); if (d2) L.push('Δηλώσεις «' + E.LV[2] + '»: τηρήθηκαν ' + (d2 - C.filter(c => c.v === 2).length) + ' από ' + d2 + '.');
     if (pen) L.push('Υπηρεσίες ποινής: ' + pen + '. Δεν μετράνε στους παραπάνω αριθμούς.'); if (late) L.push('Αλλαγές με αιτιολογία μετά την οριστικοποίηση: ' + late + '. Είναι στο ιστορικό, παρακάτω.');
-    return '<section class="box"><h3>Σύνοψη</h3><ul class="sumL">' + L.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="note">' + (withHist && S.people.some(p => p.hist) ? 'Μαζί με όσα έγιναν πριν την έναρξη. ' : '') + 'Μετράνε όσοι κάνουν υπηρεσίες.</p></section>';
+    return '<section class="box"><h3>Σύνοψη</h3><ul class="sumL">' + L.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="note">' + (fairM ? 'Μόνο ' + monName(fairM) + '. ' : withHist && S.people.some(p => p.hist) ? 'Μαζί με όσα έγιναν πριν την έναρξη. ' : '') + 'Μετράνε όσοι κάνουν υπηρεσίες.</p></section>';
   }
   function histHtml() {
     const L = S.log.slice(-400).reverse(); if (!L.length) return '';
@@ -1244,8 +1248,8 @@ if (typeof module !== 'undefined') module.exports = XL;
     const { T, R, keys, side } = fairData(), c = x => String(x).replace('.', ','), by = {}; R.forEach(r => { by[r.p.id] = r; });
     const L = [['Άτομο', 'Τμήμα', 'Ομάδα', ...keys.map(k => c(k.slice(1)) + 'ωρο'), 'ΣΚ/αργίες', ...side.map(p => p.name), 'Ώρες', '24ωρα ομάδας', 'Ώρες πύλης μέσα στο 24ωρο']];
     S.people.forEach(p => { const r = by[p.id], t = T[p.id]; L.push([p.name, E.isSoc(p) ? RN() : p.group, p.team, ...(r ? r.c : keys.map(() => '')), r ? r.we : '', ...(r ? r.s.map(x => x == null ? '' : x) : side.map(() => '')), r ? c(r.h) : '', t.duty, c(t.teamH)]); });
-    L.push([], ['Ημερομηνία', 'Ημέρα', 'Πόστο', 'Από', 'Έως', 'Άτομο', 'Ομάδα με 24ωρο']);
-    Object.keys(S.days).sort().forEach(k => { const r = S.days[k], n = E.toN(k); order(r).forEach(p => { const w = E.winOf(S, p, n, r), l = r.p[p.id]; if (w) l.forEach((id, i) => { const s = p.src === 'team' ? E.shift(w, l.length, i) : w; L.push([dm(k), WD[E.dow(n)], p.name, clock(s[0], 1), clock(s[1], 1), id ? nm(id) : '', r.team]); }); }); });
+    L.push([], ['Ημερομηνία', 'Ημέρα', 'Υπηρεσία', 'Από', 'Έως', 'Άτομο', 'Ομάδα με 24ωρο']);
+    Object.keys(fairDays()).sort().forEach(k => { const r = S.days[k], n = E.toN(k); order(r).forEach(p => { const w = E.winOf(S, p, n, r), l = r.p[p.id]; if (w) l.forEach((id, i) => { const s = p.src === 'team' ? E.shift(w, l.length, i) : w; L.push([dm(k), WD[E.dow(n)], p.name, clock(s[0], 1), clock(s[1], 1), id ? nm(id) : '', r.team]); }); }); });
     const q = v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
     dl('watchops.csv', '\ufeff' + L.map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
   }
@@ -1569,6 +1573,7 @@ if (typeof module !== 'undefined') module.exports = XL;
     const back = () => { const k = ['can', 'all', 'on'].find(x => d[x]); const x = k && document.querySelector('[data-' + k + '="' + d[k] + '"]'); if (x) x.focus({ preventScroll: true }); };
     if (t.id === 'who') { who = t.value; render(); $('#who').focus(); }
     else if (t.id === 'wh') { withHist = t.checked; render(); $('#wh').focus(); }
+    else if (t.id === 'fm') { fairM = t.value; render(); $('#fm').focus(); }
     else if (t.id === 'night') change(() => E.setNight(S, t.value), (t.value === 'unit' ? 'Το βράδυ των καθημερινών το κρατά ένας από ' + units() + '.' : 'Το βράδυ των καθημερινών το κρατά το ' + RN() + '.') + REDO);
     else if (t.id === 'xfile' && t.files[0]) { avImport(t.files[0]); t.value = ''; }
     else if (t.id === 'adm') { try { localStorage.setItem(ADM, t.value); } catch (err) { /* μόνο για το ιστορικό */ } toast(t.value ? 'Οι αλλαγές γράφονται στο ιστορικό με το όνομα ' + t.value + '.' : 'Διάλεξε ποιος κάνει αλλαγές, για να γράφεται στο ιστορικό.'); }
