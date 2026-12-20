@@ -708,6 +708,18 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   }
 
   const canCompare = S => ['gate', 'soc'].every(id => livePosts(S).some(p => p.id === id && p.work && p.off));
+  function compareOld(S) {
+    const st = toN(S.set.start), pool = id => { const t = S.set.posts.find(p => p.id === id); return t && t.src === 'pool'; };
+    const ks = Object.keys(S.days).filter(k => toN(k) < st && Object.keys(S.days[k].p).some(id => pool(id) && S.days[k].p[id].some(Boolean))).sort(); if (ks.length < 7) return null;
+    const a = toN(ks[0]), b = toN(ks[ks.length - 1]), X = JSON.parse(JSON.stringify(S));
+    X.days = {}; X.swaps = []; X.set.useHist = false; X.set.start = ks[0]; X.people.forEach(p => { p.abs = []; p.av = {}; p.from = p.to = ''; });
+    const used = new Set(); ks.forEach(k => Object.keys(S.days[k].p).forEach(id => { if (pool(id)) used.add(id); }));
+    X.set.posts.forEach(p => { if (p.src === 'team' || (p.src === 'pool' && !p.svc && !used.has(p.id))) p.on = false; });
+    const crew = S.people.filter(p => !isSoc(p) && ks.some(k => Object.keys(S.days[k].p).some(id => pool(id) && S.days[k].p[id].includes(p.id))));
+    X.people.forEach(p => { if (!crew.some(c => c.id === p.id)) return; ks.forEach(k => Object.keys(S.days[k].p).forEach(id => { if (pool(id) && S.days[k].p[id].includes(p.id) && !p.posts.includes(id)) p.posts.push(id); })); });
+    const d = generate(X, a, b, a), bb = days => { let c = 0; crew.forEach(p => { let last = -9; for (let n = a; n <= b; n++) { const r = days[toIso(n)]; if (r && Object.keys(r.p).some(id => { const t = S.set.posts.find(x => x.id === id); return t && t.svc && r.p[id].includes(p.id); })) { if (n - last <= 1) c++; last = n; } } }); return c; };
+    return { from: ks[0], to: ks[ks.length - 1], people: crew, old: tally(S, S.days, a, b), neu: tally(X, d, a, b), bbOld: bb(S.days), bbNew: bb(d) };
+  }
   const compare = null;
 
   const BASE = () => typeof ROSTER !== 'undefined' ? ROSTER : require('./people.js');
@@ -737,7 +749,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
 
 
   const migrate = x => x && x.v === 3 ? x : null;
-  return { toN, toIso, dow, hm, holiday, yearHolidays, easter, isOff, active, absence, present, isSoc, does, livePosts, win, winOf, hrs, slotsOf, shift, office, daily, serves, plan, status, gaps, cover, roster, exits, members, onDuty, tally, histH, generate, blank, issues, addSwap, delSwap, tradeWhy, trade, clashes, fixes, applyFix, why, big, LV, lvl, isPen, canCompare, compare, canNight, setNight, defaults, migrate };
+  return { toN, toIso, dow, hm, holiday, yearHolidays, easter, isOff, active, absence, present, isSoc, does, livePosts, win, winOf, hrs, slotsOf, shift, office, daily, serves, plan, status, gaps, cover, roster, exits, members, onDuty, tally, histH, generate, blank, issues, addSwap, delSwap, tradeWhy, trade, clashes, fixes, applyFix, why, big, LV, lvl, isPen, canCompare, compare, compareOld, canNight, setNight, defaults, migrate };
 })();
 if (typeof module !== 'undefined') module.exports = E;
 </script>
@@ -876,7 +888,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   const clock = (h, full) => { h = ((h % 24) + 24) % 24; const a = Math.floor(h + 1e-6), m = Math.round((h - a) * 60); return String(a).padStart(2, '0') + (m || full ? ':' + String(m).padStart(2, '0') : ''); };
   const uid = () => 'x' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 
-  let S, tab = 'cal', who = '', cmp = null, saveBad = false, withHist = true;
+  let S, tab = 'cal', who = '', cmp = null, cmpOld = null, saveBad = false, withHist = true;
   const ISO = /^\d{4}-\d\d-\d\d$/, ID = /^[\w-]+$/, TM = /^\d\d:\d\d$/, str = x => typeof x === 'string', arr = Array.isArray, obj = x => !!x && typeof x === 'object' && !arr(x);
   const okAbs = p => arr(p.abs) && p.abs.every(a => ISO.test(a.from) && ISO.test(a.to)) && (!p.from || ISO.test(p.from)) && (!p.to || ISO.test(p.to));
   const span = t => t.from + '–' + (t.to === 'next' ? 'επόμενη αλλαγή' : t.to);
@@ -896,7 +908,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   };
   const read = k => { try { return open(JSON.parse(localStorage.getItem(k))); } catch (e) { return null; } };
   let PL = null; const plan = () => PL || (PL = E.plan(S, S.days));
-  const save = () => { cmp = null; PL = null; try { localStorage.setItem(KEY, JSON.stringify(S)); saveBad = false; } catch (e) { saveBad = true; } };
+  const save = () => { cmp = cmpOld = null; PL = null; try { localStorage.setItem(KEY, JSON.stringify(S)); saveBad = false; } catch (e) { saveBad = true; } };
   S = read(KEY); const fresh = !S; if (fresh) OLD.forEach(k => { S = S || read(k); }); const moved = fresh && !!S;
   const first = !S; if (first) S = E.defaults();
   let month = E.toIso(Math.max(today(), E.toN(S.set.start))).slice(0, 7);
@@ -1210,6 +1222,18 @@ if (typeof module !== 'undefined') module.exports = XL;
   }
 
 
+  function oldCmp() {
+    const C = cmpOld || (cmpOld = E.compareOld(S)); if (!C) return '';
+    const L = C.people, O = C.old, N = C.neu, rg = (T, f) => { const v = L.map(p => f(T[p.id])); return [Math.min(...v), Math.max(...v)]; }, sp = x => nf(x[0]) + '–' + nf(x[1]), df = x => nf(x[1] - x[0]);
+    const H = [rg(O, t => t.h), rg(N, t => t.h)], rows = [['Ώρες ανά άτομο', t => t.h], ['Υπηρεσίες ανά άτομο', t => t.cnt], ['ΣΚ και αργίες ανά άτομο', t => t.we], ['Νυχτερινές καθημερινών ανά άτομο', t => t.ngt]];
+    const mx = Math.max(1, ...L.map(p => Math.max(O[p.id].h, N[p.id].h))), bar = (v, c) => '<div class="b ' + c + '"><u style="width:' + (v / mx * 82) + '%"></u>' + nf(v) + '</div>';
+    return '<section class="box say"><h3>Με το WatchOps οι ώρες θα ήταν ' + sp(H[1]) + ' ανά άτομο, αντί για ' + sp(H[0]) + '</h3><p>Οι μέρες ' + dm(C.from) + ' – ' + dm(C.to) + ' όπως έγιναν, απέναντι σε ό,τι θα έβγαζε το WatchOps για τις ίδιες μέρες, με τους ίδιους ' + L.length + ' ανθρώπους και τα ίδια πόστα. Η διαφορά ανάμεσα στον πιο φορτωμένο και τον πιο ελαφρύ: ' + df(H[0]) + ' ώρες στο παλιό, ' + df(H[1]) + ' στο WatchOps.</p></section>' +
+      '<section class="box"><h3>Παλιό πρόγραμμα και WatchOps</h3><p class="note">Από τον λιγότερο έως τον περισσότερο φορτωμένο. Όσο πιο κοντά τα δύο νούμερα, τόσο πιο δίκαιο.</p><div class="scroll"><table class="wide"><thead><tr><th></th><th>Παλιό</th><th>WatchOps</th></tr></thead><tbody>' +
+      rows.map(([l, f]) => { const a = rg(O, f), b = rg(N, f); return '<tr><td>' + l + '</td><td>' + sp(a) + '</td><td' + (b[1] - b[0] < a[1] - a[0] ? ' class="good"' : '') + '>' + sp(b) + '</td></tr>'; }).join('') +
+      '<tr><td>Υπηρεσίες σε συνεχόμενες μέρες (όλοι μαζί)</td><td>' + C.bbOld + '</td><td' + (C.bbNew < C.bbOld ? ' class="good"' : '') + '>' + C.bbNew + '</td></tr></tbody></table></div></section>' +
+      '<section class="box"><h3>Ώρες ανά άτομο, ' + dm(C.from) + ' – ' + dm(C.to) + '</h3><p class="lg"><span class="o">Παλιό</span><span>WatchOps</span></p><div class="cmp">' + L.slice().sort((a, b) => O[b.id].h - O[a.id].h).map(p => '<div>' + esc(p.name) + '</div><div>' + bar(O[p.id].h, 'o') + bar(N[p.id].h, '') + '</div>').join('') + '</div></section>';
+  }
+
   const can = (p, post) => post.src === 'pool' || E.isSoc(p);
   const when = (p, t) => t ? span(t) + (p.src === 'team' ? ', αλλαγή ανά ' + (p.step === 1 ? 'ώρα' : p.step + ' ώρες') : t.n === 1 ? ', 1 άτομο' : ', ' + t.n + ' άτομα') : 'όχι';
   function viewPosts() {
@@ -1522,7 +1546,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   render(); let day0 = today();
   setInterval(() => { if (today() !== day0 && !dlg().open && !drag) { day0 = today(); render(); } else if (tab === 'cal') $('#now').innerHTML = nowHtml(); }, 60000);
   window.addEventListener('storage', e => {
-    if (e.key !== KEY || !e.newValue) return; const x = read(KEY); if (!x) return; S = x; PL = cmp = null; past.length = 0; if (!P(who)) who = '';
+    if (e.key !== KEY || !e.newValue) return; const x = read(KEY); if (!x) return; S = x; PL = cmp = cmpOld = null; past.length = 0; if (!P(who)) who = '';
     if (dlg().open) dlg().close(); render(); toast('Έγινε αλλαγή σε άλλη καρτέλα. Βλέπεις την τελευταία έκδοση.');
   });
   if (saveBad) toast(BAD); else if (moved) toast('Το πρόγραμμα ξαναφτιάχτηκε με τους νέους κανόνες πύλης.');
