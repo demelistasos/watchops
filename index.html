@@ -64,7 +64,7 @@ label.c{display:flex;gap:9px;align-items:flex-start}label.c input{margin:4px 0 0
 .day[data-day]:hover{box-shadow:inset 0 0 0 2px var(--act)}
 .day:focus-visible{outline-offset:-3px}
 .day.off{background:var(--off)}
-.day.void{background:var(--bg);color:var(--mute);min-height:0;cursor:default}.day.void .note{font-size:13px}
+.day.void{background:var(--bg);color:var(--mute);min-height:0}.day.void .note{font-size:13px}.day.void .note small{display:block;font-size:11px;opacity:.8}
 .day.today .d{background:var(--lume);color:var(--lumeink);border-radius:4px;padding:0 7px;margin-left:-7px}
 .hd{display:flex;align-items:baseline;gap:8px;min-width:0}
 .d{font:600 23px/1.15 var(--head)}
@@ -933,9 +933,9 @@ if (typeof module !== 'undefined') module.exports = XL;
         h += '<span class="po"><span class="hb">' + head(p, x) + badge + '</span>' + ids.map(id => { const z = l.map((v, i) => i).filter(i => l[i] === id).map(i => E.shift(x, l.length, i)); return '<span class="tr" title="' + esc((id ? nm(id) : 'Κενό') + ': ' + z.map(t => clock(t[0]) + '–' + clock(t[1])).join(', ')) + '"><span' + hi(id, p, l.indexOf(id)) + '>' + name(id) + '</span><i>' + z.map(t => clock(t[0])).join(', ') + '</i></span>'; }).join('') + '</span>'; });
       if (am) h += '<span class="po"><b class="hit">Μέσα 07–' + clock(E.hm(S.set.out || '14:30')) + '</b></span>';
       if (r.team && !team.length) h += '<span class="po">' + badge + '</span>';
-    } else h += '<span class="note">' + (before ? 'Πριν από την έναρξη' : 'Χωρίς πρόγραμμα') + '</span>';
+    } else h += '<span class="note">' + (before ? 'Πριν από την έναρξη<small class="noprint">Πάτα για να περάσεις τι έγινε</small>' : 'Χωρίς πρόγραμμα') + '</span>';
     const cls = 'day' + (off ? ' off' : '') + (n === today() ? ' today' : '') + (who && r && !hit ? ' dim' : '') + (before && !r ? ' void' : '');
-    return before && !r ? '<div class="' + cls + '">' + h + '</div>' : '<div class="' + cls + '" role="button" tabindex="0" data-day="' + iso + '">' + h + '</div>';
+    return '<div class="' + cls + '" role="button" tabindex="0" data-day="' + iso + '">' + h + '</div>';
   }
   function mineHtml() {
     const p = P(who); if (!p) return ''; const t = E.tally(S, S.days, mStart(month), mEnd(month))[who], l = [];
@@ -1044,7 +1044,8 @@ if (typeof module !== 'undefined') module.exports = XL;
     const teamO = sel => { const on = S.people.filter(p => cur.on.includes(p.id)), x = P(sel); if (x && !on.includes(x)) on.push(x); return opts(on.map(p => [p.id, tag(p)]), sel, 'Κενό'); };
     const field = (p, i) => { const w = E.winOf(S, p, n, cur), l = cur.p[p.id], s = p.src === 'team' ? E.shift(w, l.length, i) : w; return '<label class="f">' + esc(p.name) + ' ' + clock(s[0]) + '–' + clock(s[1]) + '<select name="' + p.id + '.' + i + '">' + (p.src === 'team' ? teamO(l[i]) : poolO(p, l[i])) + '</select></label>'; };
     const rows = src => L.filter(p => p.src === src).map(p => cur.p[p.id].map((_, i) => field(p, i)).join('')).join('');
-    const f = form('<h2>' + WD[E.dow(n)] + ' ' + dm(iso) + '</h2><div class="row">' + rows('pool') + '</div>' +
+    const past = n < E.toN(S.set.start), H0 = E.toN(S.set.start) - 35, dup = past && S.set.useHist && n >= H0 && S.people.some(p => p.hist);
+    const f = form('<h2>' + WD[E.dow(n)] + ' ' + dm(iso) + '</h2>' + (past ? '<p class="note">Μέρα πριν από την έναρξη. Πέρασε ποιος έκανε τι και θα μετρήσει στη Δικαιοσύνη: το πρόγραμμα θα δώσει λιγότερες υπηρεσίες σε όποιον είχε κάνει περισσότερες.' + (dup ? ' <b>Προσοχή:</b> οι μέρες ' + dm(E.toIso(H0)) + ' – ' + dm(E.toIso(E.toN(S.set.start) - 1)) + ' μετράνε ήδη από το «Να μετρούν όσα έκανε ο καθένας…» στις Ρυθμίσεις. Αν τις περνάς μία-μία, κλείσε εκείνη την επιλογή για να μη μετρηθούν διπλά.' : '') + '</p>' : '') + '<div class="row">' + rows('pool') + '</div>' +
       (S.set.teams.length ? '<label class="f">Ομάδα με 24ωρο<select name="team">' + opts(S.set.teams.map(t => [t.name, RN() + ' ' + t.name]), cur.team) + '</select></label><div class="row" id="tr">' + rows('team') + '</div><p class="note">Οι ώρες της ομάδας είναι ενδεικτικές.</p><div><button type="button" class="btn" id="sw">Αλλαγή ατόμου με άλλη ομάδα</button></div>' : '') + '<div><button type="button" class="btn" id="fo">Δυναμολόγιο της ημέρας</button></div>' +
       (pens.length ? '<details' + ((cur.pen || []).length ? ' open' : '') + '><summary>Υπηρεσία ποινής</summary><p class="note">Με τικ, η θέση δεν μετράει στη δικαιοσύνη: ο τιμωρημένος δεν «ξεχρεώνει» άλλη υπηρεσία.</p><div class="ck">' + pens.join('') + '</div></details>' : '') +
       '<label class="c"><input type="checkbox" name="lock" checked><span>Κλείδωμα: να μην αλλάξει όταν ξαναφτιάξω το πρόγραμμα</span></label>' + (fin ? '<label class="f">Αιτιολογία (ο μήνας είναι οριστικός)<input type="text" name="why" maxlength="120" autocomplete="off"></label>' : '') + '<p class="note" id="of" hidden></p><div id="dw"></div>' + whyHtml(n) + ACTS(), el => { const r = take(), w = fin ? el.why.value.trim() : ''; if (fin && !w) return f.fail('Γράψε αιτιολογία: ο μήνας είναι οριστικός.'); dlg().close(); change(() => { S.days[iso] = r; }, 'Η ' + dm(iso) + ' άλλαξε.', w); });
