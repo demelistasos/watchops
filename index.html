@@ -235,6 +235,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   const needAt = (S, u, n) => { const b = deskNeed(S, u); if (!b) return 0; const iso = toIso(n), R = (S.set.outRules || []).find(x => x.desk != null && x.from <= iso && iso <= x.to); return R ? Math.min(b, R.desk | 0) : b; };
   const deskUnits = S => (S.set.units || []).filter(u => deskNeed(S, u) > 0);
   const atDesk = (S, p) => !isSoc(p) && deskNeed(S, p.group) > 0;
+  const fol = p => [].concat((p && p.follow) || []).filter(Boolean);
   const does = (p, post) => p.posts.includes(post.id);
   const livePosts = S => S.set.posts.filter(p => p.on && !p.gone);
 
@@ -344,7 +345,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
       const l = D[i][d]; if (v > 0) l.push(s); else l.splice(l.indexOf(s), 1);
       if (inU[i]) { if (s.svc || overlap(s.w, WORK) > 1) deskBusy(i, d, v); if (s.long) deskBusy(i, d + 1, v); }
     };
-    const mk = (n, post, w, j) => ({ n, post, j, w, k: key(post, w), h: hrs(w) * wt(post), svc: post.svc, off: post.svc && isOff(S, n), big: post.svc && big(S, n), long: post.svc && w[1] > 24, free: !!post.follow, a: -1 });
+    const mk = (n, post, w, j) => ({ n, post, j, w, k: key(post, w), h: hrs(w) * wt(post), svc: post.svc, off: post.svc && isOff(S, n), big: post.svc && big(S, n), long: post.svc && w[1] > 24, free: fol(post).length > 0, a: -1 });
 
     if (hist) {
       const H = crew.filter((p, i) => p.hist && full[i]); if (H.length) {
@@ -374,7 +375,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
           if (s.cand.length) { charge(n, post, w); slots.push(s); day.push(s); }
         }
       });
-      day.forEach(s => { if (s.post.follow && s.j === 0) { s.lead = day.filter(x => x.post.id === s.post.follow && x !== s); s.lead.forEach(x => { (x.fol = x.fol || []).push(s); }); if (!s.lead.length) s.lead = null; } });
+      day.forEach(s => { if (fol(s.post).length && s.j === 0) { s.lead = fol(s.post).flatMap(id => day.filter(x => x.post.id === id && x !== s)); s.lead.forEach(x => { (x.fol = x.fol || []).push(s); }); if (!s.lead.length) s.lead = null; } });
     });
     if (!slots.length) return out;
 
@@ -487,7 +488,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
     if (!canNight(S)) return S; const P = id => S.set.posts.find(p => p.id === id), g = P('gate'), soc = P('soc'), cmd = P('cmd'), unit = mode === 'unit';
     let nt = P('night'); if (!nt) { nt = { id: 'night', name: 'Πύλη βράδυ', tag: 'Βράδυ', on: false, src: 'pool', step: 2, svc: true, follow: '', ref: 'gate', work: { from: '15:00', to: 'next', n: 1 }, off: null }; S.set.posts.splice(S.set.posts.indexOf(g) + 1, 0, nt); S.people.forEach(p => { if (p.posts.includes('gate') && !p.posts.includes('night')) p.posts.push('night'); }); Object.values(S.set.svc || {}).forEach(L => { if (L.includes('gate') && !L.includes('night')) L.push('night'); }); }
     const d = (POSTS().find(p => p.id === 'soc') || {}).work || { from: '15:00', to: '07:00', n: 1 };
-    nt.on = unit; nt.gone = false; S.set.night = unit ? 'unit' : 'soc'; soc.work = unit ? null : JSON.parse(JSON.stringify(d)); delete soc.cover; cmd.follow = unit ? 'night' : '';
+    nt.on = unit; nt.gone = false; S.set.night = unit ? 'unit' : 'soc'; soc.work = unit ? null : JSON.parse(JSON.stringify(d)); delete soc.cover; cmd.follow = unit ? ['night', 'gate'] : '';
     return S;
   }
 
@@ -518,7 +519,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
         (seen[id] = seen[id] || []).forEach(o => {
           if (o.t === t && t.src === 'team') return;
           else if (o.t.svc && t.svc && o.t.src === 'pool' && t.src === 'pool') add(p.name + ': έχει δύο υπηρεσίες την ίδια μέρα.');
-          else if (overlap(o.w, me.w) > 1 && !o.t.follow && !t.follow) add(p.name + ': είναι σε δύο πόστα την ίδια ώρα.');
+          else if (overlap(o.w, me.w) > 1 && !fol(o.t).length && !fol(t).length) add(p.name + ': είναι σε δύο πόστα την ίδια ώρα.');
         });
         seen[id].push(me);
         if (t.src === 'pool') {
@@ -624,7 +625,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
       }
       const hard = () => { let c = 0; for (let o = -g; o <= g; o++) c += issues(S, days, n + o).filter(m => !/^(Κενό πόστο|Για το γραφείο|Η ομάδα)|«Κατά προτίμηση όχι»/.test(m)).length; return c; };
       const T = tally(S, days), base = hard(), off = isOff(S, n), svc = new Set(); S.set.posts.forEach(q => { if (q.src === 'pool' && q.svc) (r.p[q.id] || []).forEach(id => svc.add(id)); });
-      const lead = t.follow && r.p[t.follow] || [];
+      const lead = fol(t).flatMap(id => r.p[id] || []);
       const C = S.people.filter(p => does(p, t) && present(p, n) && !l.includes(p.id)).map(p => {
         l[x.i] = p.id; const h = hard() - base; l[x.i] = null; if (h > 0) return null;
         let k = p.hist && S.set.useHist ? 35 : 0; for (let d = a0; d <= z; d++) if (present(p, d)) k++; const wk = Math.max(1, k / 7), H = p.hist && S.set.useHist ? p.hist : null, q = T[p.id];
@@ -675,7 +676,8 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
     else { set(a, B.id); set(b, A.id); }
 
     [[a, B], [b, A]].forEach(([x, y]) => livePosts(S).forEach(f => {
-      const l = days[x.d].p[f.id]; if (f.follow === x.p && l && f.src === 'pool' && y.who && does(y.who, f) && !l.includes(y.id) && !(a.d === b.d && (a.p === f.id || b.p === f.id))) l[0] = y.id;
+      const l = days[x.d].p[f.id]; if (!fol(f).includes(x.p) || !l || f.src !== 'pool' || (a.d === b.d && (a.p === f.id || b.p === f.id))) return;
+      const who = fol(f).flatMap(id => days[x.d].p[id] || []).find(id => { const q = S.people.find(z => z.id === id); return q && does(q, f) && present(q, toN(x.d)); }); if (who && !l.includes(who)) l[0] = who;
     }));
     S.days = days; return '';
   }
@@ -793,6 +795,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   }
   function unify(S) {
     delete S.set.officePost; const U = S.set.units || []; if (!S.set.deskN) { S.set.deskN = {}; deskU(S).filter(u => U.includes(u)).forEach(u => { S.set.deskN[u] = S.set.minOffice | 0; }); }
+    S.set.posts.forEach(p => { if (p.id === 'cmd' && p.follow === 'night') p.follow = ['night', 'gate']; });
     S.set.posts.forEach(p => { if (p.src === 'pool' && p.svc) ['work', 'off'].forEach(k => { const t = p[k]; if (t && t.to !== 'next' && t.to === t.from) t.to = 'next'; }); });
     if (S.set.deskV !== 2) { const N = S.set.deskN, k = Math.max(0, ...Object.values(N)) || S.set.minOffice | 0; if (k) U.forEach(u => { const m = S.people.filter(p => !isSoc(p) && p.group === u).length; if (!(u in N) && m > k && !(S.set.daily || []).includes(u)) N[u] = k; }); S.set.deskV = 2; }
     S.set.daily = (S.set.daily || []).filter(u => u === 'SoC' || U.includes(u));
@@ -809,7 +812,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   }
 
   const migrate = x => x && x.v === 3 ? x : null;
-  return { toN, toIso, dow, hm, holiday, yearHolidays, easter, isOff, active, absence, present, isSoc, does, livePosts, win, winOf, hrs, slotsOf, shift, office, daily, serves, plan, status, gaps, cover, roster, exits, members, onDuty, tally, histH, generate, blank, issues, addSwap, delSwap, tradeWhy, trade, clashes, fixes, applyFix, why, big, LV, lvl, isPen, canCompare, compare, compareOld, unify, sync, svcKey, atDesk, deskNeed, needAt, deskUnits, canNight, setNight, defaults, migrate };
+  return { toN, toIso, dow, hm, holiday, yearHolidays, easter, isOff, active, absence, present, isSoc, does, livePosts, win, winOf, hrs, slotsOf, shift, office, daily, serves, plan, status, gaps, cover, roster, exits, members, onDuty, tally, histH, generate, blank, issues, addSwap, delSwap, tradeWhy, trade, clashes, fixes, applyFix, why, big, LV, lvl, isPen, canCompare, compare, compareOld, unify, sync, svcKey, atDesk, deskNeed, needAt, fol, deskUnits, canNight, setNight, defaults, migrate };
 })();
 if (typeof module !== 'undefined') module.exports = E;
 </script>
@@ -1005,7 +1008,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   const pplOpts = (sel, empty, f) => '<option value="">' + empty + '</option>' + groupsOf().map(([g, l]) => { l = f ? l.filter(f) : l; return l.length ? '<optgroup label="' + esc(g) + '">' + opts(l.map(p => [p.id, p.name]), sel) + '</optgroup>' : ''; }).join('');
 
   const order = r => S.set.posts.filter(p => r.p[p.id]);
-  const ICON = { gate: '🚪', night: '🌙', cmd: '🎖️', soc: '🛡️' }, icon = p => p.icon || ICON[p.id] || (/βραδ|νυχτ|νύχτ/i.test(p.name) ? '🌙' : /π[υύ]λ/i.test(p.name) ? '🚪' : p.follow ? '🎖️' : '▪️');
+  const ICON = { gate: '🚪', night: '🌙', cmd: '🎖️', soc: '🛡️' }, icon = p => p.icon || ICON[p.id] || (/βραδ|νυχτ|νύχτ/i.test(p.name) ? '🌙' : /π[υύ]λ/i.test(p.name) ? '🚪' : E.fol(p).length ? '🎖️' : '▪️');
   function dayHtml(n) {
     const iso = E.toIso(n), r = S.days[iso], off = E.isOff(S, n), hol = E.holiday(S, n), w = r ? E.issues(S, S.days, n) : [], before = n < E.toN(S.set.start);
     const hi = (id, p, i) => { const v = id ? E.lvl(P(id), n) : 0, c = [id && id === who ? 'hit' : '', v >= 2 ? 'av' + v : ''].filter(Boolean).join(' '); return ' data-s="' + iso + '.' + p.id + '.' + i + '"' + (c ? ' class="' + c + '"' : ''); }, name = id => { const t = id ? nm(id) : 'Κενό'; return t.length > 16 ? '<span class="lng">' + esc(t) + '</span>' : esc(t); };
@@ -1324,15 +1327,15 @@ if (typeof module !== 'undefined') module.exports = XL;
       '<label class="f">Πώς μοιράζεται<select name="src">' + opts([['pool', 'Δίκαια, σε όσους την έχουν'], ['team', 'Η ομάδα που έχει 24ωρο, με αλλαγές']], p.src) + '</select></label>' + part('work', 'Εργάσιμες', p.work) + part('off', 'ΣΚ και αργίες', p.off) +
       '<label class="f" data-for="team">Κάθε πόσες ώρες αλλάζουν (ενδεικτικά)<select name="step">' + opts([...new Set([1, 2, 3, 4, 6, 8, 12, 24, p.step])].sort((a, b) => a - b).map(x => [String(x), x === 1 ? '1 ώρα' : x + ' ώρες']), String(p.step)) + '</select></label>' +
       '<label class="c" data-for="pool"><input type="checkbox" name="svc"' + (p.svc ? ' checked' : '') + '><span>Μετράει ως υπηρεσία: όχι κολλητές μέρες και έξοδος αν τελειώνει την επόμενη</span></label>' +
-      (others.length ? '<label class="f" data-for="pool">Αν κάποιος έχει ήδη άλλη υπηρεσία την ίδια μέρα, να την παίρνει αυτός<select name="follow">' + opts(others, p.follow, 'Όχι') + '</select></label>' : '') +
+      (others.length ? '<fieldset data-for="pool"><legend>Αν κάποιος έχει ήδη άλλη υπηρεσία την ίδια μέρα, να την παίρνει αυτός</legend><div class="row"><label class="f">Πρώτα όποιος έχει<select name="follow">' + opts(others, E.fol(p)[0] || '', 'Κανείς, μοίρασέ τη δίκαια') + '</select></label><label class="f">Αλλιώς όποιος έχει<select name="follow2">' + opts(others, E.fol(p)[1] || '', 'Κανείς') + '</select></label></div><p class="note">Παίρνει μόνο όποιος κάνει και αυτή την υπηρεσία. Αν δεν υπάρχει τέτοιος, μπαίνει όποιος είναι πιο δίκαιο.</p></fieldset>' : '') +
       '<label class="f" data-for="pool" data-nosvc>Πόσο μετράνε οι ώρες του στη δικαιοσύνη<select name="wt">' + opts([['1', 'Ολόκληρες'], ['0.5', 'Μισές'], ['0', 'Καθόλου, είναι επιπλέον']], String(p.wt == null ? 1 : p.wt)) + '</select></label>' +
       (others.length ? '<label class="f" data-for="team">Μπαίνει μόνο για να καλύψει<select name="cover">' + opts(others, p.cover || '', 'Όχι, μπαίνει πάντα') + '</select></label><p class="note" data-for="team">Αν διαλέξεις υπηρεσία, η ομάδα μπαίνει μόνο τις μέρες που αυτός που το έχει κάνει κάτι άλλο στις ίδιες ώρες, και φεύγει όταν τελειώσει εκείνος.</p>' : '') + whoH + ACTS(id ? 'Διαγραφή' : ''), el => {
       const name = el.pname.value.trim(), t = k => !el[k].checked ? null : { from: el[k + 'a'].value, to: el[k + 'n'].checked ? 'next' : el[k + 'b'].value, n: el.src.value === 'team' ? 1 : +el[k + 'c'].value };
       if (!name) return f.fail('Γράψε όνομα.'); if (shown().some(x => x.id !== p.id && x.name === name)) return f.fail('Υπάρχει ήδη υπηρεσία με αυτό το όνομα.');
       const work = t('work'), off = t('off'); if (!work && !off) return f.fail('Διάλεξε εργάσιμες, ΣΚ και αργίες ή και τα δύο.'); if ([work, off].some(x => x && (!x.from || !x.to))) return f.fail('Συμπλήρωσε τις ώρες.');
       const src = el.src.value; if ([work, off].some(x => x && !(x.n >= 1 && x.n <= 9 && x.n % 1 === 0))) return f.fail('Τα άτομα πρέπει να είναι 1 έως 9.');
-      const old = S.set.posts.find(x => x.id === p.id), used = old && Object.values(S.days).some(r => r.p[p.id]), q = Object.assign({}, p, { name, tag: el.tag.value.trim() || name.slice(0, 12), src, work, off, step: +el.step.value, svc: src === 'pool' && el.svc.checked, follow: src === 'pool' && el.follow ? el.follow.value : '', cover: src === 'team' && el.cover ? el.cover.value : '' }); if (src === 'pool' && !q.svc) q.wt = +el.wt.value; else delete q.wt; if (!q.cover) delete q.cover;
-      if (q.follow && (S.set.posts.find(x => x.id === q.follow) || {}).follow) return f.fail('Η υπηρεσία που διάλεξες ακολουθεί ήδη άλλη. Διάλεξε διαφορετική.');
+      const old = S.set.posts.find(x => x.id === p.id), used = old && Object.values(S.days).some(r => r.p[p.id]), q = Object.assign({}, p, { name, tag: el.tag.value.trim() || name.slice(0, 12), src, work, off, step: +el.step.value, svc: src === 'pool' && el.svc.checked, follow: src === 'pool' && el.follow ? [...new Set([el.follow.value, el.follow2.value].filter(Boolean))] : '', cover: src === 'team' && el.cover ? el.cover.value : '' }); if (src === 'pool' && !q.svc) q.wt = +el.wt.value; else delete q.wt; if (!q.cover) delete q.cover;
+      if (E.fol(q).some(id => E.fol(S.set.posts.find(x => x.id === id)).length)) return f.fail('Η υπηρεσία που διάλεξες ακολουθεί ήδη άλλη. Διάλεξε διαφορετική.');
       if (used && old.src !== src) return f.fail('Έχει ήδη μπει στο πρόγραμμα. Για να την κάνουν άλλοι, φτιάξε νέα υπηρεσία και κλείσε αυτή.');
       const who = new Set([...f.querySelectorAll('input[name=who]:checked')].filter(x => !x.closest('[hidden]')).map(x => x.value));
       dlg().close(); change(() => {
@@ -1342,7 +1345,7 @@ if (typeof module !== 'undefined') module.exports = XL;
     });
     const el = f.elements, vis = () => { f.querySelectorAll('[data-for]').forEach(x => { x.hidden = x.dataset.for !== el.src.value || ('nosvc' in x.dataset && el.svc.checked); }); ['work', 'off'].forEach(k => { const on = el[k].checked; [k + 'a', k + 'n', k + 'c'].forEach(x => { el[x].disabled = !on; }); el[k + 'b'].disabled = !on || el[k + 'n'].checked; }); };
     f.onchange = e => { const t = e.target; if (t.name === 'src' && !id) f.querySelectorAll('input[name=who]').forEach(x => { x.checked = (x.value === 'SoC') === (t.value === 'team'); }); vis(); }; vis();
-    if (id) $('#del').onclick = () => { dlg().close(); change(() => { if (Object.values(S.days).some(r => r.p[id])) { p.gone = true; p.on = false; S.set.posts[S.set.posts.findIndex(x => x.id === id)] = p; } else S.set.posts = S.set.posts.filter(x => x.id !== id); S.set.posts.forEach(x => { if (x.follow === id) x.follow = ''; }); Object.values(S.set.svc || {}).forEach(L => { const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); }); E.sync(S); }, 'Η υπηρεσία διαγράφηκε.' + REDO); };
+    if (id) $('#del').onclick = () => { dlg().close(); change(() => { if (Object.values(S.days).some(r => r.p[id])) { p.gone = true; p.on = false; S.set.posts[S.set.posts.findIndex(x => x.id === id)] = p; } else S.set.posts = S.set.posts.filter(x => x.id !== id); S.set.posts.forEach(x => { if (E.fol(x).includes(id)) x.follow = E.fol(x).filter(v => v !== id); }); Object.values(S.set.svc || {}).forEach(L => { const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); }); E.sync(S); }, 'Η υπηρεσία διαγράφηκε.' + REDO); };
   }
 
   function viewPpl() {
