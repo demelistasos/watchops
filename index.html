@@ -186,6 +186,8 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
 .ln b.miss{font-weight:400}
 .calkey{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--mute);margin:0 0 8px}
 @media print{.ln{font-size:8.5px;line-height:1.25}.ln small{font-size:7.5px}.calkey{font-size:9px}}
+
+.usw{display:flex;flex-wrap:wrap;gap:6px 16px;margin:2px 0 10px}.usw .tg span{font-size:14px}.usw .tg.dim{opacity:.55}
 </style><style id="page"></style></head><body><header class="top"><div class="in mast"><h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 278 40" role="img" aria-label="WatchOps" fill="none" stroke="currentColor" stroke-width="6.400" stroke-linejoin="bevel"><path transform="translate(0 0)" d="M3 2L13 38L24 6L35 38L45 2"/><path transform="translate(47 0)" d="M2 39L17 3H19L34 39M8.500 28H27.500"/><path transform="translate(79 0)" d="M0 4.200H28M14 4.200V39"/><path transform="translate(108 0)" d="M29 8A15.800 15.800 0 1 0 29 32"/><path transform="translate(142 0)" d="M3.500 1V39M27 1V39M3.500 20H27"/><path transform="translate(219 0)" d="M3.500 39V4.200H15A9.700 9.700 0 0 1 15 23.600H3.500"/><path transform="translate(247 0)" d="M26 9.500C23.500 6 19.500 4.200 15 4.200C8.500 4.200 4.500 7.300 4.500 11.800C4.500 22 26.500 16.500 26.500 28C26.500 33 21.500 35.800 15.500 35.800C10 35.800 5.500 33.700 2.500 29.800"/><g stroke="#e8eda0"><circle cx="195" cy="20" r="16"/><path d="M195 10.500V20L201.500 24" stroke-width="4"/></g></svg></h1><nav aria-label="Ενότητες"></nav></div><div class="in" id="now"></div></header><main></main><dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
 <script>const ROSTER = { rotName: 'Ομάδα', posts: [{ id: 'duty', name: 'Υπηρεσία', tag: 'Υπηρεσία', on: true, src: 'pool', step: 2, svc: true, follow: '', work: { from: '08:00', to: 'next', n: 1 }, off: { from: '08:00', to: 'next', n: 1 } }], units: [['Τμήμα 1', [], []], ['Τμήμα 2', [], []]], teams: {} }, WATCHOPS_BLANK = true;</script>
 <script>const E = (() => {
@@ -375,7 +377,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
           if (s.cand.length) { charge(n, post, w); slots.push(s); day.push(s); }
         }
       });
-      day.forEach(s => { if (fol(s.post).length && s.j === 0) { s.lead = fol(s.post).flatMap(id => day.filter(x => x.post.id === id && x !== s)); s.lead.forEach(x => { (x.fol = x.fol || []).push(s); }); if (!s.lead.length) s.lead = null; } });
+      day.forEach(s => { if (fol(s.post).length && s.j === 0) { s.lead = fol(s.post).flatMap(id => day.filter(x => x.post.id === id && x !== s)); s.lead.forEach(x => { (x.fol = x.fol || []).push(s); }); if (!s.lead.length) s.lead = null; else s.alt = s.cand.filter(i => !fol(s.post).some(id => all[id] && does(crew[i], all[id]))); } });
     });
     if (!slots.length) return out;
 
@@ -407,7 +409,8 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
     const assign = (s, a) => { if (s.a >= 0) put(s.a, s, -1); s.a = a; if (a >= 0) put(a, s, 1); };
     const follow = (e, log) => {
       const g = e.lead.find(x => x.a >= 0 && e.cand.includes(x.a));
-      if (g) { if (e.a !== g.a) log.push([e, g.a]); e.forced = true; } else { if (e.forced || e.a < 0) log.push([e, pick(e.cand)]); e.forced = false; }
+      if (g && e.alt && e.alt.length) { e.allow = [g.a, ...e.alt]; if (e.forced || !e.allow.includes(e.a)) log.push([e, g.a]); e.forced = false; }
+      else if (g) { if (e.a !== g.a) log.push([e, g.a]); e.forced = true; e.allow = null; } else { if (e.forced || e.a < 0) log.push([e, pick(e.cand)]); e.forced = false; e.allow = null; }
     };
     slots.forEach(s => { if (!s.lead) assign(s, pick(s.cand)); });
     slots.forEach(s => { if (s.lead) { const l = []; follow(s, l); l.forEach(([x, a]) => assign(x, a)); } });
@@ -417,18 +420,18 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
     for (let k = 0; k < iters; k++) {
       const T = 8 * Math.pow(0.002, k / iters), s = pick(free); if (s.forced) continue;
       const ch = [];
-      if (R() < 0.5) { const a = pick(s.cand); if (a === s.a) continue; ch.push([s, a]); }
-      else { const z = pick(free); if (z === s || z.forced || z.a === s.a || !s.cand.includes(z.a) || !z.cand.includes(s.a)) continue; ch.push([s, z.a], [z, s.a]); }
+      if (R() < 0.5 || s.allow) { const a = pick(s.allow || s.cand); if (a === s.a) continue; ch.push([s, a]); }
+      else { const z = pick(free); if (z === s || z.forced || z.allow || z.a === s.a || !s.cand.includes(z.a) || !z.cand.includes(s.a)) continue; ch.push([s, z.a], [z, s.a]); }
       const undo = [], flags = [], touched = new Set(), desk0 = deskC;
       const run = (x, a) => { undo.push([x, x.a]); touched.add(x.a); touched.add(a); assign(x, a); };
       ch.forEach(([x, a]) => run(x, a));
-      ch.forEach(([x]) => (x.fol || []).forEach(e => { flags.push([e, e.forced]); const l = []; follow(e, l); l.forEach(([y, a]) => run(y, a)); }));
+      ch.forEach(([x]) => (x.fol || []).forEach(e => { flags.push([e, e.forced, e.allow]); const l = []; follow(e, l); l.forEach(([y, a]) => run(y, a)); }));
       let diff = deskC - desk0; const fresh = [];
       touched.forEach(i => { if (i >= 0) { const v = cost(i); fresh.push([i, v]); diff += v - c[i]; } });
       if (diff <= 0 || R() < Math.exp(-diff / T)) {
         fresh.forEach(([i, v]) => { c[i] = v; }); cur += diff;
         if (cur < best - 1e-9) { best = cur; snap = slots.map(x => x.a); }
-      } else { undo.reverse().forEach(([x, a]) => assign(x, a)); flags.reverse().forEach(([e, f]) => { e.forced = f; }); }
+      } else { undo.reverse().forEach(([x, a]) => assign(x, a)); flags.reverse().forEach(([e, f, w]) => { e.forced = f; e.allow = w; }); }
     }
     slots.forEach((s, i) => { if (snap[i] >= 0) out[s.n][s.post.id][s.j] = crew[snap[i]].id; });
     return out;
@@ -1350,12 +1353,13 @@ if (typeof module !== 'undefined') module.exports = XL;
 
   function viewPpl() {
     const li = p => '<li><button class="pb" data-p="' + p.id + '"><span>' + esc(p.name) + '</span><small>' + (p.to ? 'έως ' + dm(p.to) : '') + '</small></button></li>';
-    const sec = (title, l, kind, key, cls, sub) => '<section class="box"><div class="bh"><h3>' + (cls ? '<span class="tm ' + cls + '">' + esc(title) + '</span>' : esc(title)) + (sub ? '<small class="svcs">' + esc(sub) + '</small>' : '') + '</h3>' + (kind ? '<button class="btn sm" data-g="' + kind + '" data-k="' + esc(key) + '">Αλλαγή</button>' : '') + '</div><ul class="ppl">' + (l.map(li).join('') || '<li class="note">Κανείς ακόμα</li>') + '</ul></section>';
+    const usw = u => '<div class="usw">' + S.set.posts.filter(p => p.src === 'pool' && !p.gone).map(p => { const on = ((S.set.svc || {})[u] || []).includes(p.id); return '<label class="tg' + (p.on ? '' : ' dim') + '"><input type="checkbox" data-us="' + esc(u) + '|' + p.id + '" aria-label="' + esc(u) + ' κάνει ' + esc(p.name) + '"' + (on ? ' checked' : '') + '><i></i><span>' + esc(p.name) + '</span></label>'; }).join('') + '</div>';
+    const sec = (title, l, kind, key, cls, sub) => '<section class="box"><div class="bh"><h3>' + (cls ? '<span class="tm ' + cls + '">' + esc(title) + '</span>' : esc(title)) + (sub ? '<small class="svcs">' + esc(sub) + '</small>' : '') + '</h3>' + (kind ? '<button class="btn sm" data-g="' + kind + '" data-k="' + esc(key) + '">Αλλαγή</button>' : '') + '</div>' + (kind === 'unit' ? usw(key) : '') + '<ul class="ppl">' + (l.map(li).join('') || '<li class="note">Κανείς ακόμα</li>') + '</ul></section>';
     const none = S.people.filter(p => E.isSoc(p) && !S.set.teams.some(x => x.name === p.team)), sw = S.swaps.slice().sort((a, b) => a.d1 < b.d1 ? 1 : -1);
     return '<div class="bar"><h2>Πόστα και άτομα</h2><span class="grow"></span><button class="btn" data-a="addunit">Νέο πόστο</button><button class="btn" data-a="addteam">Νέα ομάδα ' + esc(RN()) + '</button><button class="btn pri" data-a="addp">Νέο άτομο</button></div><p class="note lead">Κάθε πόστο έχει τα άτομά του και τις υπηρεσίες που κάνουν. Πάτα «Αλλαγή» για να αλλάξεις υπηρεσίες ή άτομα του πόστου, ή ένα όνομα για τα στοιχεία του και την απόλυση. Οι ώρες κάθε υπηρεσίας είναι στις Υπηρεσίες, οι άδειες σε δική τους καρτέλα.</p>' +
       '<details class="box noprint" id="all"><summary>Όνομα, ΑΣΜ και τηλέφωνο για όλους</summary><div class="scroll"><table class="st"><thead><tr><th>Επώνυμο</th><th>Όνομα</th><th>ΑΣΜ</th><th>Τηλέφωνο</th></tr></thead><tbody>' + S.people.map(p => '<tr><td>' + esc(p.name) + '</td>' + [['first', 'Όνομα', 30], ['asm', 'ΑΣΜ', 20], ['tel', 'Τηλέφωνο', 20]].map(([k, l, m]) => '<td><input type="text" data-fld="' + k + '" data-id="' + p.id + '" maxlength="' + m + '" aria-label="' + l + ': ' + esc(p.name) + '" value="' + esc(p[k] || '') + '"></td>').join('') + '</tr>').join('') + '</tbody></table></div></details>' +
       '<section class="box"><div class="bh"><h3>Αλλαγές μίας φοράς</h3><button class="btn sm" data-a="swap">Νέα αλλαγή</button></div>' + (sw.length ? '<ul class="ppl">' + sw.map(s => '<li class="ab"><span>' + esc(nm(s.a)) + ' ⇄ ' + esc(nm(s.b)) + '</span><span class="note">' + dm(s.d1) + (s.d2 ? ' και ' + dm(s.d2) : ', χωρίς ανταπόδοση') + '</span><span class="grow"></span><button class="btn" data-sw="' + s.id + '">Ακύρωση αλλαγής</button></li>').join('') + '</ul>' : '<p class="note">Δύο άτομα από διαφορετικές ομάδες αλλάζουν ένα 24ωρο, χωρίς να αλλάξουν ομάδα.</p>') + '</section>' +
-      '<div class="two">' + S.set.units.map(u => sec(u, S.people.filter(p => !E.isSoc(p) && p.group === u), 'unit', u, '', svcNames(u))).join('') + (l0 => l0.length ? sec('Χωρίς πόστο', l0) : '')(S.people.filter(p => !E.isSoc(p) && !S.set.units.includes(p.group))) + '</div>' +
+      '<div class="two">' + S.set.units.map(u => sec(u, S.people.filter(p => !E.isSoc(p) && p.group === u), 'unit', u, '')).join('') + (l0 => l0.length ? sec('Χωρίς πόστο', l0) : '')(S.people.filter(p => !E.isSoc(p) && !S.set.units.includes(p.group))) + '</div>' +
       '<section class="box socb"><div class="bh"><h3>' + esc(RN()) + '<small class="svcs">' + esc(svcNames('SoC')) + '</small></h3><button class="btn sm" data-g="soc" data-k="SoC">Αλλαγή</button></div><p class="note">Χωρίζεται σε ομάδες, που έχουν το 24ωρο με τη σειρά.</p><div class="two">' + S.set.teams.map(x => sec(x.name, S.people.filter(p => E.isSoc(p) && p.team === x.name), 'team', x.name, x.color)).join('') + (none.length ? sec('Χωρίς ομάδα', none) : '') + '</div></section>';
   }
   const lvDays = a => E.toN(a.to) - E.toN(a.from) + 1, days1 = k => k === 1 ? '1 μέρα' : k + ' μέρες';
@@ -1625,6 +1629,7 @@ if (typeof module !== 'undefined') module.exports = XL;
     else if (t.id === 'file' && t.files[0]) t.files[0].text().then(x => { let r = null; try { r = open(JSON.parse(x)); } catch (err) { /* ελέγχεται παρακάτω */ } if (r) change(() => { S = r; }, 'Το αντίγραφο άνοιξε.'); else toast('Αυτό το αρχείο δεν είναι αντίγραφο του WatchOps.'); });
     else if (d.can) { const [p, x] = d.can.split('.'); change(() => setPost(P(p), x, t.checked), 'Αποθηκεύτηκε.' + REDO); back(); }
     else if (d.all) { const [g, x] = d.all.split('.'), post = S.set.posts.find(y => y.id === x); change(() => groupsOf()[+g][1].forEach(p => { if (can(p, post)) setPost(p, x, t.checked); }), 'Αποθηκεύτηκε.' + REDO); back(); }
+    else if (d.us) { const [u, id] = d.us.split('|'), nm2 = (S.set.posts.find(x => x.id === id) || {}).name; change(() => { const V = S.set.svc = S.set.svc || {}, L = V[u] = (V[u] || []).filter(x => x !== id); if (t.checked) L.push(id); E.sync(S); }, u + (t.checked ? ' κάνει ' : ' δεν κάνει ') + nm2 + '.' + REDO); back(); }
     else if (d.on) { change(() => { S.set.posts.find(x => x.id === d.on).on = t.checked; }, (t.checked ? 'Η υπηρεσία είναι ανοιχτή.' : 'Η υπηρεσία έκλεισε.') + REDO); back(); }
     else if (d.slip || d.slips) slipChange(t);
     else if (d.fld) inline(t, P(d.id), d.fld);
