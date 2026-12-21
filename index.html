@@ -242,8 +242,13 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
     const t = isOff(S, n) ? post.off : post.work; if (!t) return null;
     const a = hm(t.from); let b;
     if (t.to === 'next') {
-      const ref = S.set.posts.find(x => x.id === (post.ref || post.id)) || post, z = isOff(S, n + 1) ? ref.off : ref.work;
-      b = 24 + hm((z || t).from);
+      const o = isOff(S, n + 1), ref = post.ref && S.set.posts.find(x => x.id === post.ref);
+      let st = ref ? (o ? ref.off : ref.work) : null;
+      if (!st) {
+        const c = S.set.posts.filter(x => x.on && !x.gone && x.src === 'pool' && x.svc).map(x => o ? x.off : x.work).filter(z => z && hm(z.from) < 12).sort((x, y) => hm(x.from) - hm(y.from));
+        st = c[0] || (o ? post.off : post.work) || t;
+      }
+      b = 24 + hm(st.from);
     } else { b = hm(t.to); if (b <= a) b += 24; }
     return [a, b];
   }
@@ -788,6 +793,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
   }
   function unify(S) {
     delete S.set.officePost; const U = S.set.units || []; if (!S.set.deskN) { S.set.deskN = {}; deskU(S).filter(u => U.includes(u)).forEach(u => { S.set.deskN[u] = S.set.minOffice | 0; }); }
+    S.set.posts.forEach(p => { if (p.src === 'pool' && p.svc) ['work', 'off'].forEach(k => { const t = p[k]; if (t && t.to !== 'next' && t.to === t.from) t.to = 'next'; }); });
     if (S.set.deskV !== 2) { const N = S.set.deskN, k = Math.max(0, ...Object.values(N)) || S.set.minOffice | 0; if (k) U.forEach(u => { const m = S.people.filter(p => !isSoc(p) && p.group === u).length; if (!(u in N) && m > k && !(S.set.daily || []).includes(u)) N[u] = k; }); S.set.deskV = 2; }
     S.set.daily = (S.set.daily || []).filter(u => u === 'SoC' || U.includes(u));
     if (!S.set.svc) {
@@ -999,7 +1005,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   const pplOpts = (sel, empty, f) => '<option value="">' + empty + '</option>' + groupsOf().map(([g, l]) => { l = f ? l.filter(f) : l; return l.length ? '<optgroup label="' + esc(g) + '">' + opts(l.map(p => [p.id, p.name]), sel) + '</optgroup>' : ''; }).join('');
 
   const order = r => S.set.posts.filter(p => r.p[p.id]);
-  const ICON = { gate: '🚪', night: '🌙', cmd: '🎖️', soc: '🛡️' }, icon = p => p.icon || ICON[p.id] || '▪️';
+  const ICON = { gate: '🚪', night: '🌙', cmd: '🎖️', soc: '🛡️' }, icon = p => p.icon || ICON[p.id] || (/βραδ|νυχτ|νύχτ/i.test(p.name) ? '🌙' : /π[υύ]λ/i.test(p.name) ? '🚪' : p.follow ? '🎖️' : '▪️');
   function dayHtml(n) {
     const iso = E.toIso(n), r = S.days[iso], off = E.isOff(S, n), hol = E.holiday(S, n), w = r ? E.issues(S, S.days, n) : [], before = n < E.toN(S.set.start);
     const hi = (id, p, i) => { const v = id ? E.lvl(P(id), n) : 0, c = [id && id === who ? 'hit' : '', v >= 2 ? 'av' + v : ''].filter(Boolean).join(' '); return ' data-s="' + iso + '.' + p.id + '.' + i + '"' + (c ? ' class="' + c + '"' : ''); }, name = id => { const t = id ? nm(id) : 'Κενό'; return t.length > 16 ? '<span class="lng">' + esc(t) + '</span>' : esc(t); };
