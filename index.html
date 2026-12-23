@@ -965,7 +965,7 @@ if (typeof module !== 'undefined') module.exports = XL;
     arr(x.set.posts) && x.set.posts.every(p => ID.test(p.id) && str(p.name) && str(p.tag) && okT(p.work) && okT(p.off) && (x.v === 2 ? p.n >= 1 && p.n <= 9 && p.k >= 1 && p.k <= 6 : p.step >= 1 && p.step <= 24 && [p.work, p.off].every(t => !t || (t.n >= 1 && t.n <= 9)))) && obj(x.set.holAdd) && arr(x.set.holDel) &&
     x.people.every(p => ID.test(p.id) && str(p.name) && str(p.group) && (!p.come || ['daily', 'duty'].includes(p.come)) && ['tel', 'first', 'asm', 'father', 'addr', 'ptel', 'htel'].every(k => p[k] == null || str(p[k])) && str(p.team) && arr(p.posts) && okAbs(p)) && x.swaps.every(s => ID.test(s.id) && ISO.test(s.d1) && (!s.d2 || ISO.test(s.d2))) &&
     Object.keys(x.days).every(k => ISO.test(k) && obj(x.days[k].p) && obj(x.days[k].w) && arr(x.days[k].on) && Object.values(x.days[k].p).every(arr) && (x.days[k].pen == null || arr(x.days[k].pen))) &&
-    x.people.every(p => p.av == null || (obj(p.av) && Object.keys(p.av).every(d => ISO.test(d) && [1, 2, 3].includes(p.av[d])))) && (x.log == null || arr(x.log)) && (x.fin == null || obj(x.fin)) && (x.set.admins == null || (arr(x.set.admins) && x.set.admins.every(str)));
+    x.people.every(p => p.av == null || (obj(p.av) && Object.keys(p.av).every(d => ISO.test(d) && [1, 2, 3].includes(p.av[d])))) && (x.log == null || arr(x.log)) && (x.chg == null || (arr(x.chg) && x.chg.every(c => obj(c) && ISO.test(c.d) && str(c.p)))) && (x.fin == null || obj(x.fin)) && (x.set.admins == null || (arr(x.set.admins) && x.set.admins.every(str)));
   const open = x => {
     const named = S => { E.unify(S); if (S.set.maxOut == null) { S.set.maxOut = 3; if (!S.set.out || S.set.out === '15:00') S.set.out = '14:30'; } S.log = S.log || []; S.fin = S.fin || {}; S.set.admins = S.set.admins || []; return S; };
     if (!valid1(x) && !valid2(x)) return null; if (x.v === 3) return named(x);
@@ -998,8 +998,15 @@ if (typeof module !== 'undefined') module.exports = XL;
   function undo() { if (!past.length) return; S = JSON.parse(past.pop()); if (!P(who)) who = ''; save(); render(); toast(saveBad ? BAD : 'Αναιρέθηκε η τελευταία αλλαγή.' + (past.length ? ' Με Ctrl+Z πας κι άλλο πίσω.' : '')); }
   const admin = () => { try { const a = localStorage.getItem(ADM) || ''; return S.set.admins.includes(a) ? a : ''; } catch (e) { return ''; } };
   const log = (m, why) => { if (!m) return; S.log.push({ t: Date.now(), by: admin(), m: m.replace(REDO, ''), why: why || '' }); if (S.log.length > 3000) S.log.splice(0, S.log.length - 3000); };
-  function change(fn, msg, why) {
-    note(); fn(); if (!P(who)) who = ''; const m = typeof msg === 'function' ? msg() : msg; log(m, why); save(); render(); toast(saveBad ? BAD : m, undo);
+  function track(b, why) {
+    const t = Date.now(), by = admin(), out = [];
+    Object.keys(b).forEach(d => { const x = b[d], y = S.days[d]; if (!y) return; new Set([...Object.keys(x.p || {}), ...Object.keys(y.p || {})]).forEach(pid => {
+      const A = x.p[pid] || [], B = y.p[pid] || []; for (let i = 0; i < Math.max(A.length, B.length); i++) if ((A[i] || null) !== (B[i] || null)) out.push({ t, by, d, p: pid, from: A[i] || null, to: B[i] || null, why: why || '' });
+    }); });
+    if (out.length) { S.chg = (S.chg || []).concat(out); if (S.chg.length > 3000) S.chg.splice(0, S.chg.length - 3000); }
+  }
+  function change(fn, msg, why, auto) {
+    note(); const b0 = auto ? null : JSON.stringify(S.days); fn(); if (b0) track(JSON.parse(b0), why); if (!P(who)) who = ''; const m = typeof msg === 'function' ? msg() : msg; log(m, why); save(); render(); toast(saveBad ? BAD : m, undo);
   }
   function inline(t, p, k) {
     const v = clean1[k](t.value); t.value = v; if (v === (p[k] || '')) return; note(); p[k] = v; save(); $('#toast').hidden = true; if (saveBad) toast(BAD);
@@ -1130,7 +1137,7 @@ if (typeof module !== 'undefined') module.exports = XL;
       '<i></i><div class="ax">' + ticks.map(t => '<span style="left:' + pc(t - A) + '">' + clock(t, 1) + '</span>').join('') + '</div></div>';
   }
   const nextDay = () => today() + (S.days[E.toIso(today())] ? 1 : 0);
-  function gen(k) { const a = mStart(month), b = mEnd(mAdd(month, k - 1)); change(() => { S.days = E.generate(S, a, b, nextDay()); }, k === 1 ? 'Το πρόγραμμα ' + monGen(month) + ' είναι έτοιμο.' : 'Το πρόγραμμα 3 μηνών από ' + monName(month) + ' είναι έτοιμο.'); }
+  function gen(k) { const a = mStart(month), b = mEnd(mAdd(month, k - 1)); change(() => { S.days = E.generate(S, a, b, nextDay()); }, k === 1 ? 'Το πρόγραμμα ' + monGen(month) + ' είναι έτοιμο.' : 'Το πρόγραμμα 3 μηνών από ' + monName(month) + ' είναι έτοιμο.', '', true); }
 
   const dlg = () => $('#dlg');
   const ACTS = (del) => '<p id="pe" class="ws" role="alert" hidden></p><div class="acts"><button class="btn pri">Αποθήκευση</button><button type="button" class="btn" data-no>Άκυρο</button>' + (del ? '<span class="grow"></span><button type="button" class="btn bad" id="del">' + del + '</button>' : '') + '</div>';
@@ -1278,6 +1285,17 @@ if (typeof module !== 'undefined') module.exports = XL;
     if (d3) L.push('Δηλώσεις «' + E.LV[3] + '»: τηρήθηκαν ' + (d3 - C.filter(c => c.v === 3).length) + ' από ' + d3 + '.'); if (d2) L.push('Δηλώσεις «' + E.LV[2] + '»: τηρήθηκαν ' + (d2 - C.filter(c => c.v === 2).length) + ' από ' + d2 + '.');
     if (pen) L.push('Υπηρεσίες ποινής: ' + pen + '. Δεν μετράνε στους παραπάνω αριθμούς.'); if (late) L.push('Αλλαγές με αιτιολογία μετά την οριστικοποίηση: ' + late + '. Είναι στο ιστορικό, παρακάτω.');
     return '<section class="box"><h3>Σύνοψη</h3><ul class="sumL">' + L.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="note">' + (fairM ? 'Μόνο ' + monName(fairM) + '. ' : withHist && S.people.some(p => p.hist) ? 'Μαζί με όσα έγιναν πριν την έναρξη. ' : '') + 'Μετράνε όσοι κάνουν υπηρεσίες.</p></section>';
+  }
+  let chgM = '';
+  function viewChg() {
+    const L = (S.chg || []).slice().reverse(), ms = [...new Set(L.map(x => x.d.slice(0, 7)))].sort().reverse(); if (chgM && !ms.includes(chgM)) chgM = '';
+    const R = L.filter(x => !chgM || x.d.startsWith(chgM)), who = id => id ? esc(nm(id)) : '<span class="note">κενό</span>', pn = id => esc((S.set.posts.find(q => q.id === id) || { name: id }).name);
+    const when = t => new Date(t).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return '<div class="bar"><h2>Αλλαγές</h2><span class="grow"></span>' + (ms.length ? '<label class="f inl">Μήνας<select id="chm">' + opts(ms.map(m => [m, monName(m)]), chgM, 'Όλοι') + '</select></label>' : '') + '<button class="btn" data-a="print">Εκτύπωση</button></div>' +
+      '<p class="note lead">Κάθε φορά που αλλάζεις με το χέρι κάποιον στο πρόγραμμα (σύρσιμο, αλλαγή μέρας, αλλαγή μίας φοράς, κάλυψη κενού), γράφεται εδώ. Η Δημιουργία μήνα δεν γράφεται.</p>' +
+      (R.length ? '<section class="box"><div class="scroll"><table class="st"><thead><tr><th>Μέρα υπηρεσίας</th><th>Υπηρεσία</th><th>Έφυγε</th><th>Μπήκε</th><th>Πότε άλλαξε</th><th>Ποιος την έκανε</th><th>Αιτιολογία</th></tr></thead><tbody>' +
+        R.map(x => '<tr><td>' + WD[E.dow(E.toN(x.d))] + ' ' + dm(x.d).slice(0, 5) + '</td><td>' + pn(x.p) + '</td><td>' + who(x.from) + '</td><td><b>' + who(x.to) + '</b></td><td>' + when(x.t) + '</td><td>' + esc(x.by || '–') + '</td><td>' + esc(x.why || '') + '</td></tr>').join('') + '</tbody></table></div></section>'
+        : '<section class="box"><p class="note">Καμία αλλαγή ακόμα. Όταν αλλάξεις κάποιον στο πρόγραμμα, θα φαίνεται εδώ ποιος μπήκε στη θέση ποιου.</p></section>');
   }
   function histHtml() {
     const L = S.log.slice(-400).reverse(); if (!L.length) return '';
@@ -1582,7 +1600,7 @@ if (typeof module !== 'undefined') module.exports = XL;
       '<section class="box stack"><h3>Αργίες ' + y + '</h3><ul class="ppl">' + Object.keys(hol).sort().map(d => '<li class="ab"><span>' + dm(d) + ' ' + esc(hol[d]) + '</span><span class="grow"></span><button class="btn" data-hd="' + esc(d) + '" aria-label="Αφαίρεση: ' + esc(hol[d]) + '">Αφαίρεση</button></li>').join('') + '</ul><form class="ab" id="hf"><input type="date" required aria-label="Ημερομηνία αργίας"><input type="text" required maxlength="30" placeholder="Όνομα αργίας" aria-label="Όνομα αργίας"><button class="btn">Προσθήκη</button></form></section></div>';
   }
 
-  const VIEWS = { cal: ['Πρόγραμμα', viewCal], av: ['Διαθεσιμότητα', viewAv], force: ['Δύναμη', viewForce], docs: ['Έγγραφα', viewDocs], fair: ['Δικαιοσύνη', viewFair], ppl: ['Άτομα', viewPpl], leave: ['Άδειες', viewLeave], posts: ['Υπηρεσίες', viewPosts], set: ['Ρυθμίσεις', viewSet] };
+  const VIEWS = { cal: ['Πρόγραμμα', viewCal], chg: ['Αλλαγές', viewChg], av: ['Διαθεσιμότητα', viewAv], force: ['Δύναμη', viewForce], docs: ['Έγγραφα', viewDocs], fair: ['Δικαιοσύνη', viewFair], ppl: ['Άτομα', viewPpl], leave: ['Άδειες', viewLeave], posts: ['Υπηρεσίες', viewPosts], set: ['Ρυθμίσεις', viewSet] };
   function render() {
     $('nav').innerHTML = Object.keys(VIEWS).map(k => '<button data-t="' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '>' + VIEWS[k][0] + '</button>').join('') + '<button data-a="help">Βοήθεια</button>' + (S.set.admins.length ? '<select id="adm" aria-label="Ποιος κάνει αλλαγές">' + opts(S.set.admins.map(a => [a, a]), admin(), 'Ποιος είσαι;') + '</select>' : '');
     $('#page').textContent = '@page{size:A4 ' + (tab === 'force' || tab === 'docs' ? 'portrait' : 'landscape') + ';margin:0}';
@@ -1602,7 +1620,7 @@ if (typeof module !== 'undefined') module.exports = XL;
     avi() { $('#xfile').click(); },
     fin() { const m = month; change(() => { Object.keys(S.days).forEach(d => { if (d.startsWith(m)) S.days[d].lock = true; }); S.fin[m] = { t: Date.now(), by: admin() }; }, 'Οριστικοποιήθηκε το πρόγραμμα ' + monGen(m) + '.'); },
     unfin() { const m = month; needWhy([m + '-01'], w => change(() => { delete S.fin[m]; Object.keys(S.days).forEach(d => { if (d.startsWith(m) && E.toN(d) >= nextDay()) delete S.days[d].lock; }); }, 'Άνοιξε για αλλαγές το πρόγραμμα ' + monGen(m) + '. Οι μέρες που έρχονται ξεκλείδωσαν.', w)); },
-    reset() { change(() => { S = E.defaults(); }, 'Έγινε επαναφορά. Πάτα «Δημιουργία» στο Πρόγραμμα.'); }
+    reset() { change(() => { S = E.defaults(); }, 'Έγινε επαναφορά. Πάτα «Δημιουργία» στο Πρόγραμμα.', '', true); }
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('button,[data-day]'); if (!b) return; const d = b.dataset;
@@ -1625,10 +1643,11 @@ if (typeof module !== 'undefined') module.exports = XL;
     if (t.id === 'who') { who = t.value; render(); $('#who').focus(); }
     else if (t.id === 'wh') { withHist = t.checked; render(); $('#wh').focus(); }
     else if (t.id === 'fm') { fairM = t.value; render(); $('#fm').focus(); }
+    else if (t.id === 'chm') { chgM = t.value; render(); $('#chm').focus(); }
     else if (t.id === 'night') change(() => E.setNight(S, t.value), (t.value === 'unit' ? 'Το βράδυ των καθημερινών το κρατά ένας από ' + units() + '.' : 'Το βράδυ των καθημερινών το κρατά το ' + RN() + '.') + REDO);
     else if (t.id === 'xfile' && t.files[0]) { avImport(t.files[0]); t.value = ''; }
     else if (t.id === 'adm') { try { localStorage.setItem(ADM, t.value); } catch (err) { /* μόνο για το ιστορικό */ } toast(t.value ? 'Οι αλλαγές γράφονται στο ιστορικό με το όνομα ' + t.value + '.' : 'Διάλεξε ποιος κάνει αλλαγές, για να γράφεται στο ιστορικό.'); }
-    else if (t.id === 'file' && t.files[0]) t.files[0].text().then(x => { let r = null; try { r = open(JSON.parse(x)); } catch (err) { /* ελέγχεται παρακάτω */ } if (r) change(() => { S = r; }, 'Το αντίγραφο άνοιξε.'); else toast('Αυτό το αρχείο δεν είναι αντίγραφο του WatchOps.'); });
+    else if (t.id === 'file' && t.files[0]) t.files[0].text().then(x => { let r = null; try { r = open(JSON.parse(x)); } catch (err) { /* ελέγχεται παρακάτω */ } if (r) change(() => { S = r; }, 'Το αντίγραφο άνοιξε.', '', true); else toast('Αυτό το αρχείο δεν είναι αντίγραφο του WatchOps.'); });
     else if (d.can) { const [p, x] = d.can.split('.'); change(() => setPost(P(p), x, t.checked), 'Αποθηκεύτηκε.' + REDO); back(); }
     else if (d.all) { const [g, x] = d.all.split('.'), post = S.set.posts.find(y => y.id === x); change(() => groupsOf()[+g][1].forEach(p => { if (can(p, post)) setPost(p, x, t.checked); }), 'Αποθηκεύτηκε.' + REDO); back(); }
     else if (d.us) { const [u, id] = d.us.split('|'), nm2 = (S.set.posts.find(x => x.id === id) || {}).name; change(() => { const V = S.set.svc = S.set.svc || {}, L = V[u] = (V[u] || []).filter(x => x !== id); if (t.checked) L.push(id); E.sync(S); }, u + (t.checked ? ' κάνει ' : ' δεν κάνει ') + nm2 + '.' + REDO); back(); }
