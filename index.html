@@ -181,7 +181,7 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
 .ln{display:block;font-size:12px;line-height:1.3;min-width:0;overflow-wrap:anywhere;letter-spacing:-.01em}
 .ln>i{font-style:normal;margin-right:3px}
 .ln small{color:var(--mute);font-size:10px;margin-right:3px;white-space:nowrap}
-.ln b{font-weight:600}.ln b+b::before{content:", ";font-weight:400}
+.ln b{font-weight:600}.ln b:not(:last-child)::after{content:", ";font-weight:400}
 .ln b i{font-style:normal;font-size:10px;margin-left:1px}
 .ln b.miss{font-weight:400}
 .calkey{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--mute);margin:0 0 8px}
@@ -190,6 +190,14 @@ ul.sumL{margin:6px 0;padding-left:20px;display:grid;gap:3px}
 .usw{display:flex;flex-wrap:wrap;gap:6px 16px;margin:2px 0 10px}.usw .tg span{font-size:14px}.usw .tg.dim{opacity:.55}
 .ln b small.was{display:inline;font-weight:400;font-size:10px;color:var(--warn,#d9a441);margin-left:3px;white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.fwm{border:1px solid var(--warn,#d9a441);border-radius:8px;padding:6px 10px;margin:6px 0}.fwm p{margin:0 0 4px}.sgs .note{margin:6px 0 2px}
+
+/* Πρωί και μεσημέρι μέσα στη μέρα */
+.cal .day{gap:3px}.hd{margin-bottom:3px}
+.sh{display:block;font:600 12.5px/1.3 var(--head)}.sh i{font-style:normal}.sh small{color:var(--mute);font-weight:400;font-size:11.5px}.fl+.sh{margin-top:6px;padding-top:5px;border-top:1px dashed var(--line)}
+.fl{display:block;border-left:3px solid var(--line);padding-left:6px;margin:1px 0}.fl em{display:block;font-style:normal;font-size:10.5px;line-height:1.25;color:var(--mute)}
+.fl.out{border-color:var(--c4)}.fl.in{border-color:var(--c1)}.fl.stay{border-color:var(--c3)}.fl.out em{color:var(--c4)}.fl.in em{color:var(--c1)}.fl.stay em{color:var(--c3)}
+@media print{.cal .day{gap:0}.hd{margin:0}.sh{font-size:8.5px}.sh small{font-size:8px}.fl+.sh{margin-top:1px;padding-top:1px}.cal,.wd{grid-template-columns:repeat(5,minmax(0,1.12fr)) repeat(2,minmax(0,.7fr))}.cal .day{padding:2px 4px}.cal .d{line-height:1.1}.fl{padding-left:3px;border-left-width:2px;margin:0;font-size:8px;line-height:1.2}.ln>i{margin-right:1px}.fl em{display:inline;font-size:7.5px;margin-right:3px}.fl em+.ln{display:inline}.fl .ln{font-size:8px;line-height:1.2}}
+.pcv{display:none}@media print{body.pcal>*{display:none!important}body.pcal>.pcv{display:block!important;width:296mm;height:209mm;margin:0}}
 </style><style id="page"></style></head><body><header class="top"><div class="in mast"><h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 278 40" role="img" aria-label="WatchOps" fill="none" stroke="currentColor" stroke-width="6.400" stroke-linejoin="bevel"><path transform="translate(0 0)" d="M3 2L13 38L24 6L35 38L45 2"/><path transform="translate(47 0)" d="M2 39L17 3H19L34 39M8.500 28H27.500"/><path transform="translate(79 0)" d="M0 4.200H28M14 4.200V39"/><path transform="translate(108 0)" d="M29 8A15.800 15.800 0 1 0 29 32"/><path transform="translate(142 0)" d="M3.500 1V39M27 1V39M3.500 20H27"/><path transform="translate(219 0)" d="M3.500 39V4.200H15A9.700 9.700 0 0 1 15 23.600H3.500"/><path transform="translate(247 0)" d="M26 9.500C23.500 6 19.500 4.200 15 4.200C8.500 4.200 4.500 7.300 4.500 11.800C4.500 22 26.500 16.500 26.500 28C26.500 33 21.500 35.800 15.500 35.800C10 35.800 5.500 33.700 2.500 29.800"/><g stroke="#e8eda0"><circle cx="195" cy="20" r="16"/><path d="M195 10.500V20L201.500 24" stroke-width="4"/></g></svg></h1><nav aria-label="Ενότητες"></nav></div><div class="in" id="now"></div></header><main></main><dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
 <script>const ROSTER = { rotName: 'Ομάδα', posts: [{ id: 'duty', name: 'Υπηρεσία', tag: 'Υπηρεσία', on: true, src: 'pool', step: 2, svc: true, follow: '', work: { from: '08:00', to: 'next', n: 1 }, off: { from: '08:00', to: 'next', n: 1 } }], units: [['Τμήμα 1', [], []], ['Τμήμα 2', [], []]], teams: {} }, WATCHOPS_BLANK = true;</script>
 <script>const E = (() => {
@@ -885,12 +893,12 @@ if (typeof module !== 'undefined') module.exports = TEMPLATES;
   const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
   const idx = s => [...s].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
 
-  const ST = { title: 1, head: 2, cell: 3, offHead: 4, offCell: 5, name: 6, lock: 7, code: 8, note: 9, group: 10 };
+  const ST = { title: 1, head: 2, cell: 3, offHead: 4, offCell: 5, name: 6, lock: 7, code: 8, note: 9, group: 10, wd: 11, num: 12, numOff: 13, day: 14, dayOff: 15, void: 16, key: 17 };
   const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><sz val="9"/><color rgb="FF808080"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF404040"/><name val="Calibri"/></font></fonts>' +
-    '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6EA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFBFBFBF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFB4C7CE"/></patternFill></fill></fills>' +
+    '<fonts count="8"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><sz val="9"/><color rgb="FF808080"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF404040"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="13"/><name val="Calibri"/></font><font><sz val="9"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6EA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFBFBFBF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFB4C7CE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF12404A"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3EBED"/></patternFill></fill></fills>' +
     '<borders count="2"><border/><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom></border></borders>' +
-    '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="11"><xf/>' +
+    '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="18"><xf/>' +
     '<xf fontId="1" applyFont="1"/>' +
     '<xf fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
     '<xf borderId="1" applyBorder="1" applyAlignment="1" applyProtection="1"><alignment horizontal="center" vertical="center" shrinkToFit="1"/><protection locked="0"/></xf>' +
@@ -900,12 +908,16 @@ if (typeof module !== 'undefined') module.exports = TEMPLATES;
     '<xf fontId="3" fillId="4" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '<xf fontId="3" borderId="1" applyFont="1" applyBorder="1"/>' +
     '<xf fontId="4" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' +
-    '<xf fontId="2" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>' +
+    '<xf fontId="2" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
+    '<xf fontId="5" fillId="6" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
+    [['6', '0'], ['6', '7'], ['7', '0'], ['7', '7']].map(([f, b]) => '<xf fontId="' + f + '" fillId="' + b + '" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>').join('') +
+    '<xf fillId="3" borderId="1" applyFill="1" applyBorder="1"/><xf fontId="7" applyFont="1"/></cellXfs>' +
     '<dxfs count="4">' + [['FF006100', 'FFC6EFCE'], ['FF7F6000', 'FFFFEB9C'], ['FF833C0B', 'FFF8CBAD'], ['FF9C0006', 'FFFFC7CE']].map(([f, b]) => '<dxf><font><color rgb="' + f + '"/></font><fill><patternFill patternType="solid"><fgColor rgb="' + b + '"/><bgColor rgb="' + b + '"/></patternFill></fill></dxf>').join('') + '</dxfs></styleSheet>';
 
   function sheetXml(sh) {
     const rows = sh.rows.map((r, i) => '<row r="' + (i + 1) + '"' + (sh.heights && sh.heights[i] ? ' ht="' + sh.heights[i] + '" customHeight="1"' : '') + '>' + r.map((c, j) => {
       if (c == null) return ''; const o = typeof c === 'object' ? c : { v: c }, ref = col(j) + (i + 1), s = o.s ? ' s="' + o.s + '"' : '';
+      if (o.r && o.r.length) return '<c r="' + ref + '"' + s + ' t="inlineStr"><is>' + o.r.map(q => '<r><rPr>' + (q.b ? '<b/>' : '') + '<sz val="9"/><color rgb="FF' + (q.c || '#000000').slice(1).toUpperCase() + '"/><rFont val="Calibri"/></rPr><t xml:space="preserve">' + x(q.t) + '</t></r>').join('') + '</is></c>';
       return o.v === '' || o.v == null ? '<c r="' + ref + '"' + s + '/>' : typeof o.v === 'number' ? '<c r="' + ref + '"' + s + '><v>' + o.v + '</v></c>' : '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + x(o.v) + '</t></is></c>';
     }).join('') + '</row>').join('');
     const fz = sh.freeze && sh.freeze.match(/^([A-Z]+)(\d+)$/), pane = fz ? '<pane xSplit="' + idx(fz[1]) + '" ySplit="' + (+fz[2] - 1) + '" topLeftCell="' + sh.freeze + '" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="' + sh.freeze + '" sqref="' + sh.freeze + '"/>' : '';
@@ -915,7 +927,7 @@ if (typeof module !== 'undefined') module.exports = TEMPLATES;
       '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"' + (sh.zoom ? ' zoomScale="' + sh.zoom + '"' : '') + '>' + pane + '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>' +
       (sh.cols ? '<cols>' + sh.cols.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols>' : '') +
       '<sheetData>' + rows + '</sheetData>' + (sh.merge && sh.merge.length ? '<mergeCells count="' + sh.merge.length + '">' + sh.merge.map(m => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>' : '') + cf + dv +
-      '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+      '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="' + (sh.onePage ? 1 : 0) + '"/></worksheet>';
   }
   function write(sheets) {
     const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
@@ -946,6 +958,25 @@ if (typeof module !== 'undefined') module.exports = TEMPLATES;
   return { write, read, col, ST };
 })();
 if (typeof module !== 'undefined') module.exports = XL;
+</script>
+<script>const PDF = (() => {
+  const W = 841.89, H = 595.28;
+  function page(jpg, w, h) {
+    const enc = new TextEncoder(), parts = [], at = []; let off = 0;
+    const put = b => { b = typeof b === 'string' ? enc.encode(b) : b; parts.push(b); off += b.length; }, obj = (i, ...b) => { at[i] = off; put(i + ' 0 obj\n'); b.forEach(put); put('\nendobj\n'); };
+    const draw = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /I Do Q';
+    put('%PDF-1.4\n');
+    obj(1, '<</Type/Catalog/Pages 2 0 R>>');
+    obj(2, '<</Type/Pages/Kids[3 0 R]/Count 1>>');
+    obj(3, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + W + ' ' + H + ']/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>');
+    obj(4, '<</Type/XObject/Subtype/Image/Width ' + w + '/Height ' + h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + jpg.length + '>>\nstream\n', jpg, '\nendstream');
+    obj(5, '<</Length ' + draw.length + '>>\nstream\n' + draw + '\nendstream');
+    const x = off; put('xref\n0 6\n0000000000 65535 f \n' + at.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n' + x + '\n%%EOF');
+    const out = new Uint8Array(off); let p = 0; parts.forEach(b => { out.set(b, p); p += b.length; }); return out;
+  }
+  return { page };
+})();
+if (typeof module !== 'undefined') module.exports = PDF;
 </script>
 <script>(() => {
   const BLANK = typeof WATCHOPS_BLANK !== 'undefined', KEY = BLANK ? 'watchops-blank-v3' : 'watchops-v3', OLD = BLANK ? [] : ['watchops-v2', 'isoskopia-v1'], COPY = KEY + '-copy', ADM = KEY + '-admin', $ = s => document.querySelector(s);
@@ -1034,6 +1065,21 @@ if (typeof module !== 'undefined') module.exports = XL;
   const RP = () => { const L = S.chg || []; if (rpK === L && L.length === rpV.n) return rpV; const m = {};
     L.forEach(x => { const k = x.d + '|' + x.p + '|', o = x.from && m[k + x.from] !== undefined ? m[k + x.from] : x.from; if (x.from) delete m[k + x.from]; if (x.to) { if (o && o !== x.to) m[k + x.to] = o; else delete m[k + x.to]; } });
     rpK = L; rpV = m; Object.defineProperty(m, 'n', { value: L.length }); return m; };
+  function flow(n) {
+    const iso = E.toIso(n), r = S.days[iso], y = S.days[E.toIso(n - 1)], off = E.isOff(S, n), noon = E.hm(S.set.out || '14:30'), V = plan(), gone = [], ends = [], IN = {}, groups = [];
+    if (y) S.set.posts.filter(p => p.svc && y.p[p.id]).forEach(p => { const w = E.winOf(S, p, n - 1, y); if (w && w[1] > 24) y.p[p.id].forEach(id => { if (id && !gone.includes(id)) { gone.push(id); ends.push(w[1] - 24); } }); });
+    const pool = order(r).filter(p => p.src === 'pool').map(p => ({ p, w: E.winOf(S, p, n, r) })).filter(x => x.w), early = pool.filter(x => x.w[0] < 12), late = pool.filter(x => x.w[0] >= 12);
+    const till = w => w[1] === 15 ? noon : w[1], came = (id, e, ic) => { if (id) { const o = IN[id] || (IN[id] = { e: 0, ic: '' }); if (e > o.e) o.e = e; o.ic += ic; } };
+    early.forEach(({ p, w }) => { groups.push({ ic: icon(p), lab: w[1] > 24 || off ? 'έως ' + clock(w[1]) : '', p, tip: p.name + ' ' + clock(w[0], 1) + '–' + clock(w[1], 1), l: r.p[p.id].map((id, i) => ({ id, i })) }); r.p[p.id].forEach(id => came(id, till(w), icon(p))); });
+    if (!off) { const D = E.deskUnits(S), rest = S.people.filter(p => !E.isSoc(p) && !IN[p.id] && !gone.includes(p.id) && E.present(p, n) && (E.daily(S, p) || V[p.id].has(n)));
+      S.set.units.concat(rest.some(p => !S.set.units.includes(p.group)) ? [''] : []).forEach(u => { const l = rest.filter(p => u ? p.group === u : !S.set.units.includes(p.group)); if (!l.length && !D.includes(u)) return; groups.push({ ic: '🏢', lab: u, p: null, tip: 'Μένουν στο πόστο τους', l: l.map(p => ({ id: p.id })) }); l.forEach(p => came(p.id, noon, '')); }); }
+    const L = {}, inn = [], stay = [];
+    late.forEach(({ p, w }) => r.p[p.id].forEach((id, i) => { const k = id || p.id + '.' + i; if (L[k]) { L[k].ic += icon(p); L[k].e = Math.max(L[k].e, w[1]); } else { L[k] = { p, id, i, ic: icon(p), e: w[1] }; (id && IN[id] ? stay : inn).push(L[k]); } }));
+    Object.values(L).forEach(x => { x.till = x.e <= 24 ? clock(x.e) : ''; });
+    const out = Object.keys(IN).filter(id => !L[id] && IN[id].e <= Math.max(15, noon)), st = early.map(x => x.w[0]).concat(off ? [] : [7]);
+    return { am: { at: Math.min(...(st.length ? st : ends.length ? ends : [7])), out: gone, in: groups },
+      pm: { at: Math.min(...late.map(x => x.w[0]), ...out.map(id => IN[id].e), off ? 24 : noon), out, in: inn, stay, tip: late.map(x => x.p.name + ' ' + clock(x.w[0], 1) + '–' + clock(x.w[1], 1)).join(', ') } };
+  }
   function dayHtml(n) {
     const iso = E.toIso(n), r = S.days[iso], off = E.isOff(S, n), hol = E.holiday(S, n), w = r ? E.issues(S, S.days, n) : [], before = n < E.toN(S.set.start);
     const hi = (id, p, i) => { const v = id ? E.lvl(P(id), n) : 0, c = [id && id === who ? 'hit' : '', v >= 2 ? 'av' + v : ''].filter(Boolean).join(' '); return ' data-s="' + iso + '.' + p.id + '.' + i + '"' + (c ? ' class="' + c + '"' : ''); }, name = id => { const t = id ? nm(id) : 'Κενό'; return t.length > 16 ? '<span class="lng">' + esc(t) + '</span>' : esc(t); };
@@ -1042,17 +1088,15 @@ if (typeof module !== 'undefined') module.exports = XL;
     let h = '<span class="hd"><span class="d">' + (+iso.slice(8)) + '</span><span class="only">' + WD[E.dow(n)] + '</span><span class="hol" title="' + esc(hol) + '">' + esc(hol) + '</span><span class="ic">' +
       (swap ? '<span title="Έχει αλλαγή ανάμεσα σε ομάδες">⇄</span>' : '') + (r && r.lock ? '<span title="Κλειδωμένη: δεν αλλάζει με τη Δημιουργία">🔒</span>' : '') + (w.length ? '<span class="wn" title="' + esc(w.join('\n')) + '">!</span>' : '') + '</span></span>';
     if (r) {
-      const ln = (ic, t, body, tip) => body ? '<span class="ln" title="' + esc(tip) + '"><i>' + ic + '</i>' + (t ? '<small>' + t + '</small>' : '') + body + '</span>' : '';
       const was = (p, id) => { const o = id && RP()[iso + '|' + p.id + '|' + id]; return o && (r.p[p.id] || []).includes(id) && !(r.p[p.id] || []).includes(o) ? o : null; };
-      const slot = (p, id, i) => { const o = was(p, id); return '<b' + hi(id, p, i) + (o ? ' title="Αλλαγή με το χέρι: μπήκε αντί για ' + esc(nm(o)) + '"' : '') + '>' + name(id) + (o ? '<small class="was">✎ αντί ' + esc(nm(o)) + '</small>' : '') + '</b>'; }, R = order(r), pool = R.filter(p => p.src === 'pool'), win = p => E.winOf(S, p, n, r);
-      const y = S.days[E.toIso(n - 1)], gone = []; if (y) S.set.posts.filter(p => p.svc && y.p[p.id]).forEach(p => { const w = E.winOf(S, p, n - 1, y); if (w && w[1] > 24) y.p[p.id].forEach(id => { if (id && !gone.includes(id)) gone.push(id); }); });
-      h += ln('↩️', '', gone.map(id => '<b' + (id === who ? ' class="hit"' : '') + '>' + name(id) + '</b>').join(''), 'Φεύγουν από υπηρεσία');
-      const early = pool.filter(p => { const w = win(p); return w && w[0] < 12; }), late = pool.filter(p => { const w = win(p); return w && w[0] >= 12; });
-      early.forEach(p => { const w = win(p); h += ln(icon(p), clock(w[0]) + '–' + clock(w[1]), r.p[p.id].map((id, i) => slot(p, id, i)).join(''), p.name); });
-      if (!off) { const V = plan(); E.deskUnits(S).forEach(u => { const l = S.people.filter(p => !E.isSoc(p) && p.group === u && (E.daily(S, p) || V[p.id].has(n))); h += ln('🏢', esc(u), l.map(p => '<b' + (p.id === who ? ' class="hit"' : '') + '>' + name(p.id) + '</b>').join('') || '<b class="miss">κανείς</b>', 'Μένουν στο γραφείο ' + u); }); }
-      if (late.length) { const seen = {}, at = Math.min(...late.map(p => win(p)[0]), E.hm(S.set.out || '14:30'));
-        late.forEach(p => r.p[p.id].forEach((id, i) => { if (!id || !seen[id]) (seen[id || '_' + p.id + i] = seen[id || '_' + p.id + i] || { b: slot(p, id, i), ic: '' }); (seen[id || '_' + p.id + i]).ic += icon(p); }));
-        h += ln('🕝', clock(at), Object.values(seen).map(x => x.b.replace('</b>', '<i>' + x.ic + '</i></b>')).join(''), 'Έρχονται για υπηρεσία: ' + late.map(p => p.name + ' ' + clock(win(p)[0]) + '–' + clock(win(p)[1])).join(', ')); }
+      const slot = (p, id, i, x) => { const o = was(p, id); return '<b' + hi(id, p, i) + (o ? ' title="Αλλαγή με το χέρι: μπήκε αντί για ' + esc(nm(o)) + '"' : '') + '>' + name(id) + (x || '') + (o ? '<small class="was">✎ αντί ' + esc(nm(o)) + '</small>' : '') + '</b>'; }, R = order(r), win = p => E.winOf(S, p, n, r);
+      const F = flow(n), who1 = id => '<b' + (id === who ? ' class="hit"' : '') + '>' + name(id) + '</b>', ln = (l, body, tip) => '<span class="ln"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + l + body + '</span>';
+      const blk = (c, t, L) => L.length ? '<span class="fl ' + c + '"><em>' + t + '</em> ' + L.join('') + '</span>' : '', late = x => slot(x.p, x.id, x.i, '<i>' + x.ic + '</i>' + (x.till ? '<small>έως ' + x.till + '</small>' : ''));
+      const sec = (ic, t, x, b) => b ? '<span class="sh"><i>' + ic + '</i> ' + t + ' <small>' + clock(x.at, 1) + '</small></span>' + b : '';
+      h += sec('☀️', 'Πρωί', F.am, blk('out', 'Φεύγουν', F.am.out.length ? [ln('', F.am.out.map(who1).join(''))] : []) +
+        blk('in', 'Μπαίνουν', F.am.in.map(g => ln('<i>' + g.ic + '</i>' + (g.lab ? '<small>' + esc(g.lab) + '</small> ' : ' '), g.l.map(x => g.p ? slot(g.p, x.id, x.i) : who1(x.id)).join('') || '<b class="miss">κανείς</b>', g.tip))));
+      h += sec('🕝', 'Μεσημέρι', F.pm, blk('out', 'Φεύγουν', F.pm.out.length ? [ln('', F.pm.out.map(who1).join(''))] : []) +
+        blk('in', 'Μπαίνουν', F.pm.in.length ? [ln('', F.pm.in.map(late).join(''), F.pm.tip)] : []) + blk('stay', 'Μένουν', F.pm.stay.length ? [ln('', F.pm.stay.map(late).join(''), F.pm.tip)] : []));
       const team = R.filter(p => p.src === 'team'), badge = '<span class="tm ' + color(r.team) + (on ? ' hit' : '') + '">' + esc(RN() + ' ' + r.team) + '</span>';
       team.forEach(p => { const x = win(p) || [0, 0], l = r.p[p.id], ids = [...new Set(l)];
         h += '<span class="po"><span class="hb"><span class="ph">' + icon(p) + ' ' + esc(p.tag) + ' <i>' + clock(x[0]) + '–' + clock(x[1]) + '</i></span>' + badge + '</span>' + ids.map(id => { const z = l.map((v, i) => i).filter(i => l[i] === id).map(i => E.shift(x, l.length, i)); return '<span class="tr" title="' + esc((id ? nm(id) : 'Κενό') + ': ' + z.map(t => clock(t[0]) + '–' + clock(t[1])).join(', ')) + '"><span' + hi(id, p, l.indexOf(id)) + '>' + name(id) + '</span><i>' + z.map(t => clock(t[0])).join(', ') + '</i></span>'; }).join('') + '</span>'; });
@@ -1081,8 +1125,8 @@ if (typeof module !== 'undefined') module.exports = XL;
     return '<div class="bar"><button class="btn" data-a="prev" aria-label="Προηγούμενος μήνας">←</button><h2 class="mon">' + MON[+month.slice(5) - 1] + ' ' + month.slice(0, 4) + '</h2><button class="btn" data-a="next" aria-label="Επόμενος μήνας">→</button>' +
       '<label>Δείξε <select id="who">' + pplOpts(who, 'Όλους') + '</select></label><span class="grow"></span>' + (bad ? '<span class="wn noprint">' + bad + (bad === 1 ? ' μέρα θέλει' : ' μέρες θέλουν') + ' έλεγχο</span>' : '') +
       (holes ? '<button class="btn pri" data-a="cover">Κάλυψη κενών (' + holes + ')</button>' : '') + (past.length ? '<button class="btn" data-a="undo">Αναίρεση</button>' : '') +
-      '<button class="btn" data-a="print">Εκτύπωση</button><button class="btn" data-a="gen3"' + dis + '>Δημιουργία 3 μηνών</button><button class="btn' + (holes ? '' : ' pri') + '" data-a="gen1"' + dis + '>Δημιουργία μήνα</button></div>' +
-      (S.people.length ? '' : '<section class="box"><h3>Ξεκίνα από τα άτομα</h3><p>Πρόσθεσέ τα στην καρτέλα Άτομα ή άνοιξε ένα αντίγραφο από άλλη συσκευή.</p><div class="acts"><button class="btn pri" data-t="ppl">Άτομα</button><button class="btn" data-t="set">Άνοιγμα αντιγράφου</button></div></section>') + mineHtml() + copyHtml() + '<p class="calkey"><span>↩️ φεύγουν από υπηρεσία</span>' + S.set.posts.filter(p => p.on && !p.gone).map(p => '<span>' + icon(p) + ' ' + esc(p.name) + '</span>').join('') + (E.deskUnits(S).length ? '<span>🏢 μένουν στο γραφείο</span>' : '') + '<span>🕝 έρχονται για υπηρεσία</span>' + ((S.chg || []).length ? '<span class="kchg">✎ αλλαγή με το χέρι</span>' : '') + '</p><div class="wd">' + WD.map(d => '<span>' + d + '</span>').join('') + '</div><div class="cal' + (E.dow(a) + b - a + 1 > 35 ? ' w6' : '') + '">' + cells + '</div>' +
+      '<button class="btn" data-a="print">Εκτύπωση</button><button class="btn" data-a="calpdf">PDF</button><button class="btn" data-a="calxls">Excel</button><button class="btn" data-a="gen3"' + dis + '>Δημιουργία 3 μηνών</button><button class="btn' + (holes ? '' : ' pri') + '" data-a="gen1"' + dis + '>Δημιουργία μήνα</button></div>' +
+      (S.people.length ? '' : '<section class="box"><h3>Ξεκίνα από τα άτομα</h3><p>Πρόσθεσέ τα στην καρτέλα Άτομα ή άνοιξε ένα αντίγραφο από άλλη συσκευή.</p><div class="acts"><button class="btn pri" data-t="ppl">Άτομα</button><button class="btn" data-t="set">Άνοιγμα αντιγράφου</button></div></section>') + mineHtml() + copyHtml() + '<p class="calkey">' + S.set.posts.filter(p => p.on && !p.gone).map(p => '<span>' + icon(p) + ' ' + esc(p.name) + '</span>').join('') + (E.deskUnits(S).length ? '<span>🏢 στο πόστο τους</span>' : '') + ((S.chg || []).length ? '<span class="kchg">✎ αλλαγή με το χέρι</span>' : '') + '</p><div class="wd">' + WD.map(d => '<span>' + d + '</span>').join('') + '</div><div class="cal' + (E.dow(a) + b - a + 1 > 35 ? ' w6' : '') + '">' + cells + '</div>' +
       '<div class="key"><span>Σύρε ένα όνομα πάνω σε άλλο για να αλλάξουν</span><span>Πάτα μια μέρα για όλες τις επιλογές</span>' + stepNote() + '<span>⇄ αλλαγή ανάμεσα σε ομάδες</span><span>🔒 κλειδωμένη μέρα</span></div>';
   }
 
@@ -1338,6 +1382,57 @@ if (typeof module !== 'undefined') module.exports = XL;
     const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type }));
     a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
   }
+  function dayLines(n) {
+    const r = S.days[E.toIso(n)]; if (!r) return [];
+    const F = flow(n), L = [], nam = id => id ? nm(id) : 'Κενό', me = who && nm(who), names = l => l.map((t, i) => ({ t: t + (i < l.length - 1 ? ', ' : ''), b: 1, me: !!me && (t === me || t.startsWith(me + ' ') && t[me.length + 1] !== '(') })), late = x => nam(x.id) + ' ' + x.ic + (x.till ? ' έως ' + x.till : '');
+    const sec = (t, x, f) => { const a = L.length; L.push({ k: 'h', s: [{ t: t + ' ' + clock(x.at, 1), b: 1 }] }); f(); if (L.length === a + 1) L.pop(); };
+    sec('☀️ Πρωί', F.am, () => {
+      if (F.am.out.length) L.push({ k: 'out', s: [{ t: 'Φεύγουν: ' }].concat(names(F.am.out.map(nam))) });
+      F.am.in.forEach((g, i) => L.push({ k: 'in', s: (i ? [] : [{ t: 'Μπαίνουν: ' }]).concat([{ t: g.ic + ' ' + (g.lab ? g.lab + ' ' : '') }], g.l.length ? names(g.l.map(x => nam(x.id))) : [{ t: 'κανείς' }]) }));
+    });
+    sec('🕝 Μεσημέρι', F.pm, () => { [['out', 'Φεύγουν: ', F.pm.out.map(nam)], ['in', 'Μπαίνουν: ', F.pm.in.map(late)], ['stay', 'Μένουν: ', F.pm.stay.map(late)]].forEach(([k, t, l]) => { if (l.length) L.push({ k, s: [{ t }].concat(names(l)) }); }); });
+    order(r).filter(p => p.src === 'team').forEach(p => L.push({ k: 'in', s: [{ t: p.name + ': ' }].concat(names([...new Set(r.p[p.id])].map(nam))) }));
+    if (r.team && teamOn()) L.push({ k: 'h', s: [{ t: RN() + ' ' + r.team, b: 1 }] });
+    return L;
+  }
+  function calWeeks() { const a = mStart(month), b = mEnd(month), W = []; for (let n = a - E.dow(a); n <= b; n += 7) W.push([0, 1, 2, 3, 4, 5, 6].map(i => n + i >= a && n + i <= b ? n + i : null)); return W; }
+  const calKey = () => S.set.posts.filter(p => p.on && !p.gone).map(p => icon(p) + ' ' + p.name).concat(E.deskUnits(S).length ? ['🏢 στο πόστο τους'] : []).join('     ');
+  const calAny = () => { const ok = Object.keys(S.days).some(d => d.startsWith(month)); if (!ok) toast('Ο μήνας δεν έχει πρόγραμμα ακόμα. Πάτα πρώτα «Δημιουργία μήνα».'); return ok; };
+  const CW = [1.12, 1.12, 1.12, 1.12, 1.12, .7, .7], KC = { h: '#12404a', out: '#a3242c', in: '#0a6a4b', stay: '#7d4300' };
+  function calxls() {
+    if (!calAny()) return; const X = XL.ST, cols = CW.map(w => Math.round(w * 27)), rows = [[{ v: 'Πρόγραμμα υπηρεσιών: ' + monName(month), s: X.title }], [{ v: calKey(), s: X.key }], WD.map(d => ({ v: d, s: X.wd }))], hts = [24, 16, 18];
+    calWeeks().forEach(w => {
+      rows.push(w.map(n => n == null ? { v: '', s: X.void } : { v: (+E.toIso(n).slice(8)) + (E.holiday(S, n) ? '  ' + E.holiday(S, n) : ''), s: E.isOff(S, n) ? X.numOff : X.num })); hts.push(18);
+      let h = 3; const body = w.map((n, i) => { if (n == null) return { v: '', s: X.void }; const L = dayLines(n), cap = cols[i] * 1.12;
+        h = Math.max(h, L.reduce((a, l) => { let c = 0, k = 1; l.s.map(z => z.t).join('').split(' ').forEach(t => { if (c && c + t.length > cap) { k++; c = 0; } c += t.length + 1; }); return a + k; }, 0));
+        return { r: L.flatMap((l, j) => l.s.map((z, q) => ({ t: (j && !q ? '\n' : '') + z.t, b: z.b, c: l.k === 'h' ? KC.h : z.b ? '#000000' : KC[l.k] }))), s: E.isOff(S, n) ? X.dayOff : X.day }; });
+      rows.push(body); hts.push(Math.min(400, h * 12.5 + 6));
+    });
+    dl('Πρόγραμμα-' + month + '.xlsx', XL.write([{ name: monName(month), rows, cols, heights: hts, merge: ['A1:G1', 'A2:G2'], onePage: true }]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }
+  function calCanvas() {
+    const W = 3508, H = 2480, M = 90, cv = document.createElement('canvas'), g = cv.getContext('2d'), FF = 'px "Segoe UI",system-ui,-apple-system,Roboto,Arial,"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif', font = (z, b) => { g.font = (b ? '700 ' : '400 ') + z + FF; };
+    cv.width = W; cv.height = H; const u = (W - 2 * M) / 7, cw = CW.map(x => x * u), cx = cw.map((_, i) => M + cw.slice(0, i).reduce((a, b) => a + b, 0)), wk = calWeeks(), D = wk.map(w => w.map(n => n == null ? null : dayLines(n))), top = M + 190;
+    const wrap = (L, w, z) => { const out = []; L.forEach(l => { const ind = l.k === 'h' ? 0 : z * .55; let x = ind, row = { k: l.k, w: [] }; out.push(row);
+      l.s.forEach(q => q.t.split(/(?<= )/).forEach(t => { font(z, q.b); const m = g.measureText(t.trimEnd()).width, a = g.measureText(t).width; if (x > ind && x + m > w) { row = { k: l.k, w: [] }; out.push(row); x = ind; } row.w.push({ t, b: q.b, x, me: q.me && m }); x += a; })); }); return out; };
+    let z = 44, T, hs, sum; for (; ; z--) { T = D.map(w => w.map((L, i) => L && wrap(L, cw[i] - 28, z))); hs = T.map(w => z * 1.5 + 22 + Math.max(2, ...w.map(t => t ? t.length : 0)) * z * 1.27); sum = hs.reduce((a, b) => a + b, 0); if (sum <= H - M - top || z <= 16) break; }
+    const add = Math.max(0, (H - M - top - sum) / hs.length);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic'; g.fillStyle = '#12404a'; font(66, 1); g.fillText('Πρόγραμμα υπηρεσιών: ' + monName(month), M, M + 50); g.fillStyle = '#444'; font(34); g.fillText(calKey(), M, M + 108, W - 2 * M);
+    WD.forEach((d, i) => { g.fillStyle = '#12404a'; g.fillRect(cx[i], top - 56, cw[i], 56); g.fillStyle = '#fff'; font(34, 1); g.fillText(d, cx[i] + 14, top - 17); });
+    let y = top; wk.forEach((w, k) => { const h = hs[k] + add; w.forEach((n, i) => {
+      g.fillStyle = n == null ? '#f5f5f5' : E.isOff(S, n) ? '#e3ebed' : '#fff'; g.fillRect(cx[i], y, cw[i], h); g.strokeStyle = '#8fa3a8'; g.lineWidth = 2; g.strokeRect(cx[i], y, cw[i], h); if (n == null) return;
+      const d = String(+E.toIso(n).slice(8)), hol = E.holiday(S, n); g.fillStyle = '#000'; font(z * 1.3, 1); g.fillText(d, cx[i] + 14, y + z * 1.4); const dw = g.measureText(d).width; if (hol) { g.fillStyle = '#a3242c'; font(z * .85, 1); g.fillText(hol, cx[i] + 28 + dw, y + z * 1.35, cw[i] - dw - 40); }
+      let ty = y + z * 1.5 + 8; T[k][i].forEach(l => { ty += z * 1.27; if (l.k !== 'h') { g.fillStyle = KC[l.k]; g.fillRect(cx[i] + 14, ty - z * .95, 4, z * 1.2); } l.w.forEach(q => { if (q.me) { g.fillStyle = '#e8eda0'; g.fillRect(cx[i] + 12 + q.x, ty - z * .95, q.me + 4, z * 1.2); } g.fillStyle = l.k === 'h' ? KC.h : q.b ? '#000' : KC[l.k]; font(z, q.b); g.fillText(q.t, cx[i] + 14 + q.x, ty); }); });
+    }); y += h; });
+    return cv;
+  }
+  function calpdf() {
+    if (!calAny()) return; const cv = calCanvas(), b = atob(cv.toDataURL('image/jpeg', .93).split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    dl('Πρόγραμμα-' + month + '.pdf', PDF.page(u, cv.width, cv.height), 'application/pdf');
+  }
+  const unprint = () => { document.body.classList.remove('pcal'); document.querySelectorAll('body>canvas.pcv').forEach(c => c.remove()); };
+  addEventListener('beforeprint', () => { unprint(); if (tab !== 'cal' || dlg().open || !Object.keys(S.days).some(d => d.startsWith(month))) return; const c = calCanvas(); c.className = 'pcv'; document.body.append(c); document.body.classList.add('pcal'); });
+  addEventListener('afterprint', unprint);
   function csv() {
     const { T, R, keys, side } = fairData(), c = x => String(x).replace('.', ','), by = {}; R.forEach(r => { by[r.p.id] = r; });
     const L = [['Άτομο', 'Τμήμα', 'Ομάδα', ...keys.map(k => c(k.slice(1)) + 'ωρο'), 'ΣΚ/αργίες', ...side.map(p => p.name), 'Ώρες', '24ωρα ομάδας', 'Ώρες πύλης μέσα στο 24ωρο']];
@@ -1639,7 +1734,7 @@ if (typeof module !== 'undefined') module.exports = XL;
   }
   const ACT = {
     fprev() { force--; render(); $('[data-a=fprev]').focus(); }, fnext() { force++; render(); $('[data-a=fnext]').focus(); },
-    prev() { month = mAdd(month, -1); render(); $('[data-a=prev]').focus(); }, next() { month = mAdd(month, 1); render(); $('[data-a=next]').focus(); }, print() { const t = document.title, h = document.querySelector('main h2'); document.title = h ? h.textContent : ' '; window.addEventListener('afterprint', () => { document.title = t; }, { once: true }); window.print(); }, gen1() { gen(1); }, gen3() { gen(3); }, csv,
+    prev() { month = mAdd(month, -1); render(); $('[data-a=prev]').focus(); }, next() { month = mAdd(month, 1); render(); $('[data-a=next]').focus(); }, print() { const t = document.title, h = document.querySelector('main h2'); document.title = h ? h.textContent : ' '; window.addEventListener('afterprint', () => { document.title = t; }, { once: true }); window.print(); }, gen1() { gen(1); }, gen3() { gen(3); }, csv, calpdf, calxls,
     addp() { openP(); }, addlv() { openLeave(); }, addteam() { openGroup('team'); }, addunit() { openGroup('unit'); }, addpost() { openPost(); }, swap() { openSwap(); },
     exp() { dl('watchops-' + E.toIso(today()) + '.json', JSON.stringify(S), 'application/json'); try { localStorage.setItem(COPY, today()); } catch (e) { /* μόνο η υπενθύμιση */ } render(); toast('Το αντίγραφο κατέβηκε στις Λήψεις. Φύλαξέ το σε ασφαλές μέρος: έχει προσωπικά στοιχεία.'); }, imp() { $('#file').click(); },
     undo, help: openHelp,
